@@ -751,7 +751,8 @@ button,input{font-family:inherit}
   function login() {
     const n = $('ln').value.trim(), p = $('lp').value.trim(); if (!n || !p) { toast('이름과 비밀번호를 입력하세요.', true); return; }
     busy(true);
-    api('authLogin', { name: n, pin: p, dev: '바코드 찍기 · ' + (/Android/i.test(navigator.userAgent) ? 'Android' : /iPhone|iPad/i.test(navigator.userAgent) ? 'iPhone' : 'PC') }).then(a => {
+    const net = Promise.race([fetch('https://api.country.is/', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null), new Promise(r => setTimeout(() => r(null), 3000))]);   // 로그인 기록 IP·국가
+    net.then(j => api('authLogin', { name: n, pin: p, ip: (j && j.ip) || '', cc: (j && j.country) || '', dev: '바코드 찍기 · ' + (/Android/i.test(navigator.userAgent) ? 'Android' : /iPhone|iPad/i.test(navigator.userAgent) ? 'iPhone' : 'PC') })).then(a => {
       busy(false);
       if (a.tmp) { show('login', '임시 비밀번호(0000)로는 여기서 시작할 수 없습니다. 재고관리 앱에서 먼저 본인 비밀번호를 정하세요.'); return; }
       C.tk = a.tk; C.user = a.user; C.exp = a.exp || 0; ls.set('sc_tk', C.tk); ls.set('sc_user', C.user); ls.set('sc_exp', String(C.exp));

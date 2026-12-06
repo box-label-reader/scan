@@ -1,0 +1,812 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>바코드 찍기</title>
+<!-- 이 페이지에는 회사 정보·주소·비밀번호가 들어 있지 않습니다. 재고관리 앱의 [📷 바코드] 버튼으로 열면 앱 주소와 로그인이 # 뒤로 넘어옵니다 (# 뒤는 서버로 보내지지 않음). -->
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;background:#f3f4f6;color:#111;font-size:14px;-webkit-text-size-adjust:100%}
+button,input{font-family:inherit}
+#app{max-width:820px;margin:0 auto;min-height:100%;background:#fff;display:flex;flex-direction:column;height:100dvh}
+.top{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#0f766e;color:#fff;font-weight:800;font-size:16px;flex:none}
+.top .sub{font-size:12px;font-weight:600;opacity:.85}
+.top .u{margin-left:auto;font-size:12px;font-weight:600;background:rgba(255,255,255,.18);padding:4px 9px;border-radius:999px;border:0;color:#fff}
+.top .x{margin-left:auto;font-size:22px;background:none;border:0;color:#fff;padding:0 4px}
+.top .u + .x{margin-left:6px}
+.cam{position:relative;height:42vh;max-height:360px;min-height:220px;background:#111;flex:none;overflow:hidden}
+.cam video{width:100%;height:100%;object-fit:cover;display:block}
+.cam .g{position:absolute;left:7%;top:10%;width:86%;height:80%;border:3px solid rgba(255,255,255,.95);border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.45);pointer-events:none}
+.cam .g .gl{position:absolute;left:8px;font-size:11px;font-weight:800;color:#fff;background:rgba(0,0,0,.55);border-radius:6px;padding:1px 6px;white-space:nowrap}
+.cam .g .gl.t1{top:6px}.cam .g .gl.t2{bottom:6px}
+.cam .g .r{position:absolute;left:4%;right:4%;top:84%;height:2px;background:#ef4444;box-shadow:0 0 10px #ef4444}
+.cam .live{position:absolute;left:10px;top:10px;background:#dc2626;color:#fff;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:800}
+.cam .live.pause{background:#64748b}
+.cam .tl{position:absolute;right:10px;top:10px;display:flex;gap:6px}
+.cam .tl button,.cam .tl label{background:rgba(0,0,0,.55);color:#fff;border:0;border-radius:999px;padding:6px 11px;font-size:12px}
+.cam .t{position:absolute;left:10px;right:10px;bottom:10px;background:rgba(22,101,52,.94);color:#fff;border-radius:10px;padding:9px 12px;font-weight:700;font-size:14px;line-height:1.4}
+.cam .t.bad{background:rgba(185,28,28,.94)}.cam .t.warn{background:rgba(146,64,14,.94)}.cam .t.info{background:rgba(30,64,175,.94)}
+.cam .off[hidden]{display:none}
+.cam .off{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#e2e8f0;text-align:center;padding:14px}
+.body{flex:1;overflow:auto;padding:10px 14px;-webkit-overflow-scrolling:touch}
+.ft{display:flex;gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #e5e7eb;flex:none;background:#fff}
+.ft .btn{flex:1}
+.btn{border:1px solid #cfd3d8;background:#fff;border-radius:10px;padding:11px 12px;font-weight:700;font-size:14px;text-align:center;cursor:pointer;color:#111;display:inline-block}
+.btn.sm{padding:6px 10px;font-size:13px;border-radius:8px}
+.pri{background:#1d4ed8;border-color:#1d4ed8;color:#fff}.tl2{background:#0f766e;border-color:#0f766e;color:#fff}
+.btn:disabled{opacity:.5}
+.sm{font-size:12px;color:#6b7280}
+.cu{color:#1d4ed8;font-weight:700;font-size:12px;white-space:nowrap}
+.last{border:2px solid #16a34a;background:#f0fdf4;border-radius:12px;padding:9px 12px;margin-bottom:8px}
+.last.x{border-color:#dc2626;background:#fef2f2}
+.last .n{font-size:17px;font-weight:800}.last .s{font-size:15px;font-weight:700}.last .c{font-size:15px;font-weight:800;color:#1d4ed8}
+.ln{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #f1f5f9;font-size:13px}
+.ln .no{font:12px ui-monospace,Menlo,Consolas,monospace;color:#475569;white-space:nowrap}.ln .no b{font-size:14px;color:#111}
+.ln .nm{flex:1;min-width:0;line-height:1.3}
+.pb{width:56px;height:6px;background:#e5e7eb;border-radius:9px;overflow:hidden;flex:none}.pb i{display:block;height:100%}
+.ct{width:48px;text-align:right;font-weight:800;flex:none}
+.row{display:flex;align-items:center;gap:8px;padding:7px 4px;border-top:1px solid #f1f5f9}
+.row .pd{font:13px ui-monospace,Menlo,Consolas,monospace;font-weight:700;word-break:break-all}
+.row input{width:58px;text-align:right;padding:6px 8px;border:1px solid #cfd3d8;border-radius:8px;font-size:15px;flex:none}
+.row.new{background:#f0fdf4;border-radius:8px}.row.pend{opacity:.6}
+.xb{background:none;border:0;font-size:18px;color:#6b7280;padding:2px 6px}
+.ev{border-radius:8px;padding:7px 10px;margin-top:6px;font-size:12.5px}.ev.err{background:#fef2f2;color:#b91c1c}.ev.warn{background:#fffbeb;color:#92400e}
+.ov{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:flex-end;justify-content:center;z-index:50}.ov.on{display:flex}
+.sheet{background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.3);padding:14px 14px calc(14px + env(safe-area-inset-bottom));max-height:78vh;overflow:auto;width:100%;max-width:820px}
+.cand{display:flex;align-items:center;gap:10px;border:1px solid #d1d5db;border-radius:12px;padding:9px 12px;margin-top:8px;width:100%;background:#fff;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.cand .big{font:20px ui-monospace,Menlo,Consolas,monospace;font-weight:800;color:#1d4ed8;flex:none}.cand.best{border:2px solid #2563eb;background:#eff6ff}
+.step{display:inline-flex;align-items:center;border:1px solid #cfd3d8;border-radius:8px;overflow:hidden}.step button{padding:6px 12px;background:#f8fafc;font-weight:800;border:0;font-size:16px}.step input{width:56px;border:0;text-align:center;font-size:16px;font-weight:700}
+.card{border:1px solid #e5e7eb;border-radius:12px;padding:12px;margin-bottom:10px}
+.mi{display:flex;align-items:center;gap:12px;border:1px solid #d1d5db;border-radius:14px;padding:14px;margin-bottom:10px;width:100%;background:#fff;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.mi .ic{font-size:28px}
+.in{width:100%;padding:12px;border:1px solid #cfd3d8;border-radius:10px;font-size:16px;margin:4px 0 10px}
+.kb{display:flex;gap:6px;margin:0 0 8px}.kb input{flex:1;min-width:0;padding:9px 11px;border:1px solid #cfd3d8;border-radius:8px;font:15px ui-monospace,Menlo,Consolas,monospace}
+.pill{display:inline-block;border-radius:999px;padding:2px 9px;font-weight:700;font-size:12px;white-space:nowrap}
+.ok{background:#dcfce7;color:#166534}
+.wn{border:2px solid #f59e0b;background:#fffbeb;border-radius:12px;padding:10px 12px;margin:6px 0}.wn .sp{font:15px ui-monospace,Menlo,monospace;font-weight:800}.wn .sp em,.last .s em{font-style:normal;color:#dc2626;background:#fee2e2;border-radius:4px;padding:0 3px}
+.tag{display:inline-block;font-size:11px;font-weight:800;border-radius:6px;padding:1px 6px;margin-left:4px}.tag.same{background:#dcfce7;color:#166534}.tag.oth{background:#e0e7ff;color:#3730a3}.tag.aa{background:#f1f5f9;color:#475569}
+.fld{margin-top:8px}.fld label{display:block;font-size:12px;color:#6b7280;margin-bottom:3px}.fld input,.fld select{width:100%;padding:9px 10px;border:1px solid #cfd3d8;border-radius:8px;font-size:15px}.fld input[readonly]{background:#f8fafc;color:#475569}
+.last.mv{border-color:#7c3aed;background:#f5f3ff}.cam .t.chg{background:rgba(109,40,217,.94)}
+.nbo{margin-top:6px;padding:6px 8px;border-radius:8px;background:#f8fafc;border:1px solid transparent;font-size:13px}.nbo.on{background:#eff6ff;border-color:#93c5fd}.nbo .step input{width:70px}
+.bccf{border:1px solid #e5e7eb;border-radius:12px;padding:10px 12px;margin-bottom:8px;background:#fff}.bccf.ok{border-left:5px solid #16a34a}.bccf.part{border-left:5px solid #f59e0b}.bccf.q{border-left:5px solid #dc2626}
+.sub{display:flex;align-items:center;gap:8px;margin-top:6px;padding:6px 8px;background:#f8fafc;border-radius:8px;font-size:13px}.sub input{width:18px;height:18px}.part{background:#fef3c7;color:#92400e}.none{background:#f1f5f9;color:#64748b}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111827;color:#fff;padding:10px 14px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:80;max-width:calc(100% - 32px)}
+#toast.on{opacity:1}#toast.err{background:#b91c1c}
+#busy{position:fixed;inset:0;background:rgba(255,255,255,.5);display:none;align-items:center;justify-content:center;z-index:70;font-weight:700}#busy.on{display:flex}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="sh" class="ov"><div class="sheet" id="shb"></div></div>
+<div id="toast"></div><div id="busy">잠시만요…</div>
+<script>
+(function () {
+  'use strict';
+  /* ---------- 기본 ---------- */
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = n => Number(n || 0).toLocaleString('ko-KR', { maximumFractionDigits: 2 });
+  const r6 = n => Math.round(n * 1e6) / 1e6;
+  const norm = s => String(s || '').toUpperCase().replace(/\s+/g, '');
+  const specN = s => String(s || '').toUpperCase().replace(/\s+/g, '').replace(/[X×]/g, '*');
+  const ts = ms => { if (!ms) return ''; const d = new Date(ms); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  let toastT; function toast(m, err) { const t = $('toast'); t.textContent = m; t.className = 'on' + (err ? ' err' : ''); clearTimeout(toastT); toastT = setTimeout(() => t.className = '', err ? 4500 : 2800); }
+  const busy = on => $('busy').classList.toggle('on', !!on);
+  const beep = ok => { try { if (navigator.vibrate) navigator.vibrate(ok ? 60 : [80, 60, 80]); } catch (e) { /* */ } };
+  const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* */ } }, del: k => { try { localStorage.removeItem(k); } catch (e) { /* */ } } };
+
+  /* ---------- 연결 (재고관리 앱이 # 뒤로 넘겨줌) ---------- */
+  const C = { app: ls.get('sc_app') || '', tk: ls.get('sc_tk') || '', user: ls.get('sc_user') || '', exp: Number(ls.get('sc_exp') || 0) };
+  let start = { v: '', b: '' };
+  (function readHash() {
+    const h = location.hash.replace(/^#/, ''); if (!h) return;
+    const q = new URLSearchParams(h);
+    if (q.get('a') && /^https:\/\/script\.google(usercontent)?\.com\//.test(q.get('a'))) { C.app = q.get('a'); ls.set('sc_app', C.app); }
+    if (q.get('t')) { C.tk = q.get('t'); C.user = q.get('u') || ''; C.exp = Number(q.get('e') || 0); ls.set('sc_tk', C.tk); ls.set('sc_user', C.user); ls.set('sc_exp', String(C.exp)); }
+    start = { v: q.get('v') || '', b: q.get('b') || '' };
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* */ }   // 주소창에서 로그인 정보 지움
+  })();
+  const loggedIn = () => !!(C.tk && (!C.exp || C.exp > Date.now()));
+  function logout(msg) { C.tk = ''; ls.del('sc_tk'); ls.del('sc_exp'); show('login', msg); }
+  function api(fn, p) {
+    if (!C.app) return Promise.reject(new Error('재고관리 앱 주소가 없습니다. 재고관리 앱의 [📷 바코드] 버튼으로 다시 여세요.'));
+    return fetch(C.app, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, p: Object.assign({}, p || {}, fn === 'authLogin' ? {} : { tk: C.tk }) }), redirect: 'follow' })
+      .then(r => { if (!r.ok) throw new Error('서버 응답 오류 (' + r.status + ')'); return r.json(); })
+      .catch(e => { if (e instanceof SyntaxError) throw new Error('서버 응답을 읽지 못했습니다. 앱을 새 버전으로 배포했는지 확인하세요.'); if (/Failed to fetch|NetworkError|Load failed/i.test(String(e && e.message))) throw new Error('연결하지 못했습니다. 인터넷 연결을 확인하세요.'); throw e; })
+      .then(j => { if (!j.ok) { const m = String(j.error || '오류'); if (/AUTH\|/.test(m)) { logout(m.replace(/^[\s\S]*AUTH\|/, '')); throw new Error('__auth'); } throw new Error(m.replace(/^[\s\S]*(BUSY|DUP)\|/, '')); } return j.r; });
+  }
+  const errMsg = e => String(e && e.message || e);
+  const fail = e => { if (errMsg(e) !== '__auth') toast(errMsg(e), true); };
+
+  /* ---------- 데이터 ---------- */
+  const G = { lines: [], boxes: [], stock: [], lots: [], at: 0, view: 'menu', b: '', ev: [], out: [], sent: {}, mine: {}, items: [], adj: {}, nb: {}, clast: null, find: null, q: Promise.resolve(), sheet: null };
+  function load(quiet) {
+    return api('bcGet', {}).then(r => {
+      G.lines = r.lines || []; G.boxes = (r.boxes || []).concat(G.boxes.filter(x => x._p)); G.stock = r.stock || []; G.lots = r.lots || []; G.items = r.items || []; G.at = Date.now();
+      if (r.user) { C.user = r.user; ls.set('sc_user', C.user); }
+      render(true);
+    }).catch(e => { if (!quiet) fail(e); });
+  }
+  function batches() {
+    const g = {};
+    G.lines.forEach(l => { (g[l.b] = g[l.b] || { id: l.b, at: l.at, by: l.by, sup: l.sup, lines: [] }).lines.push(l); });
+    return Object.keys(g).map(k => { const t = g[k]; t.lines.sort((a, b) => a.li - b.li); t.open = t.lines.some(l => l.st === '대기'); t.boxes = G.boxes.filter(x => x.b === t.id); return t; })
+      .filter(t => t.open).sort((a, b) => b.at - a.at);
+  }
+  const batch = id => batches().find(t => t.id === id) || null;
+  const got = (t, l) => r6(t.boxes.filter(x => x.li === l.li).reduce((s, x) => s + (Number(x.qty) || 0), 0));
+  const no4 = o => { o = String(o || ''); return o.length > 4 ? esc(o.slice(0, -4)) + '<b>' + esc(o.slice(-4)) + '</b>' : '<b>' + esc(o) + '</b>'; };
+  const lotOf = key => G.lots.find(l => l.key === key) || null;
+
+  /* ---------- 카메라 (실시간) ---------- */
+  const CAM = { st: null, vid: null, on: false, pause: false, last: {}, loopT: 0, dec: null, wasm: null, ocrP: null, ocrW: null };
+  function loadScript(src, test) { if (test()) return Promise.resolve(); return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = () => test() ? res() : rej(new Error('불러오기 실패')); s.onerror = () => rej(new Error('불러오기 실패')); document.head.appendChild(s); }); }
+  function decoder() {
+    if (CAM.dec) return Promise.resolve(CAM.dec);
+    const wasm = () => loadScript('https://cdn.jsdelivr.net/npm/zxing-wasm@2.2.4/dist/iife/reader/index.js', () => !!window.ZXingWASM).then(() => (CAM.dec = { kind: 'wasm',
+      read: cv => window.ZXingWASM.readBarcodes(cv.getContext('2d').getImageData(0, 0, cv.width, cv.height), { tryHarder: true, formats: ['Code128', 'Code39', 'EAN-13'], maxNumberOfSymbols: 4 }).then(a => (a || []).filter(x => x.isValid !== false && x.text).map(x => x.text)),
+      // v158 위치까지: 네모 가장자리에 살짝 걸친 옆 박스 바코드는 빼려고
+      readPos: cv => window.ZXingWASM.readBarcodes(cv.getContext('2d').getImageData(0, 0, cv.width, cv.height), { tryHarder: true, formats: ['Code128', 'Code39', 'EAN-13'], maxNumberOfSymbols: 4 }).then(a => (a || []).filter(x => x.isValid !== false && x.text).map(x => { const q = x.position || {}, P = [q.topLeft, q.topRight, q.bottomLeft, q.bottomRight].filter(Boolean);
+        return { v: x.text, cx: P.length ? P.reduce((t, z) => t + z.x, 0) / P.length : cv.width / 2, cy: P.length ? P.reduce((t, z) => t + z.y, 0) / P.length : cv.height / 2 }; })) }));
+    if ('BarcodeDetector' in window) {
+      return Promise.resolve(window.BarcodeDetector.getSupportedFormats ? window.BarcodeDetector.getSupportedFormats() : ['code_128']).then(f => {
+        if (f.indexOf('code_128') < 0) throw new Error('no');
+        const d = new window.BarcodeDetector({ formats: ['code_128', 'code_39', 'ean_13'].filter(x => f.indexOf(x) >= 0) });
+        return (CAM.dec = { kind: 'native', read: src => d.detect(src).then(a => a.map(x => x.rawValue).filter(Boolean)),
+          readPos: src => d.detect(src).then(a => a.filter(x => x.rawValue).map(x => { const b = x.boundingBox || {}; return { v: x.rawValue, cx: (b.x || 0) + (b.width || 0) / 2, cy: (b.y || 0) + (b.height || 0) / 2 }; })) });
+      }).catch(() => wasm());
+    }
+    return wasm();
+  }
+  function ocr() {
+    if (CAM.ocrP) return CAM.ocrP;
+    CAM.ocrP = loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js', () => !!window.Tesseract)
+      .then(() => window.Tesseract.createWorker('eng')).then(w => w.setParameters({ tessedit_pageseg_mode: '11' }).then(() => (CAM.ocrW = w)))
+      .catch(e => { CAM.ocrP = null; throw e; });
+    return CAM.ocrP;
+  }
+  function camHtml() {
+    return '<div class="cam" id="cam"><div class="off" id="camoff">카메라를 켜는 중…</div><span class="live" id="camlive" hidden>● 실시간</span>' +
+      '<div class="tl"><button type="button" id="torch">🔦 조명</button><label>🖼 사진<input type="file" accept="image/*" multiple id="photos" hidden></label></div><div class="t" id="camt" hidden></div></div>';
+  }
+  function camToast(m, k, ms) { const t = $('camt'); if (!t) { if (m) toast(String(m).replace(/<[^>]+>/g, ''), k === 'bad'); return; } clearTimeout(CAM.ctT); t.hidden = !m; t.className = 't' + (k ? ' ' + k : ''); t.innerHTML = m || ''; if (m && ms !== 0) CAM.ctT = setTimeout(() => { t.hidden = true; }, ms || 3500); }
+  function camStart() {
+    const box = $('cam'); if (!box) return;
+    if (CAM.st && CAM.vid) { attach(); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camMsg('이 브라우저에서는 카메라를 쓸 수 없습니다. 크롬으로 열거나, 오른쪽 위 [🖼 사진]이나 아래 칸을 쓰세요.'); return; }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }).then(st => {
+      if (['scan', 'out', 'find', 'clean'].indexOf(G.view) < 0) { st.getTracks().forEach(t => t.stop()); return; }
+      CAM.st = st; CAM.vid = document.createElement('video'); CAM.vid.setAttribute('playsinline', ''); CAM.vid.muted = true; CAM.vid.srcObject = st;
+      CAM.vid.play().catch(() => {}); attach(); CAM.on = true; loop();
+    }).catch(e => camMsg('카메라를 켤 수 없습니다 (' + esc(e && e.name || e) + ').<br>주소창 왼쪽 자물쇠 → 권한 → 카메라 허용을 확인하세요.<br>안 되면 오른쪽 위 [🖼 사진]이나 아래 칸을 쓰세요.'));
+  }
+  function camMsg(m) { const o = $('camoff'); if (o) { o.hidden = false; o.innerHTML = m; } }
+  function attach() {
+    const box = $('cam'); if (!box || !CAM.vid) return;
+    if (!box.contains(CAM.vid)) { box.insertBefore(CAM.vid, box.firstChild); box.insertAdjacentHTML('beforeend', '<div class="g"><span class="gl t1">↑ 제조 NO</span><span class="gl t2">↓ 바코드 끝</span><div class="r"></div></div>'); }
+    guideLay(); if (CAM.vid && !CAM.vid.videoWidth) CAM.vid.addEventListener('loadedmetadata', guideLay, { once: true });
+    const o = $('camoff'); if (o) o.hidden = true; const lv = $('camlive'); if (lv) lv.hidden = false;
+    setPause(CAM.pause);
+  }
+  function camStop() { CAM.on = false; clearTimeout(CAM.loopT); if (CAM.st) { try { CAM.st.getTracks().forEach(t => t.stop()); } catch (e) { /* */ } } CAM.st = null; CAM.vid = null; }
+  function setPause(p) { CAM.pause = !!p; const lv = $('camlive'); if (lv) { lv.className = 'live' + (p ? ' pause' : ''); lv.textContent = p ? '❚❚ 잠깐 멈춤' : '● 실시간'; } }
+  /* v158 네모 = 라벨의 제조 NO ~ 바코드 끝 (가로 100mm : 세로 70mm) · 바코드·글자 모두 네모 안쪽만 읽음 */
+  const G_RATIO = 0.7, G_PAD = 0.04;
+  function guideLay() {
+    const box = $('cam'), g = box && box.querySelector('.g'); if (!g) return;
+    const cw = box.clientWidth, ch = box.clientHeight; if (!cw || !ch) return;
+    let w = cw * 0.86, h = w * G_RATIO; if (h > ch * 0.86) { h = ch * 0.86; w = h / G_RATIO; }
+    const x = (cw - w) / 2, y = (ch - h) / 2;
+    Object.assign(g.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+    CAM.g = { x: x, y: y, w: w, h: h };
+  }
+  window.addEventListener('resize', () => setTimeout(guideLay, 50));
+  // 화면의 네모 → 카메라 영상 좌표 (영상은 object-fit:cover 로 잘려 보임)
+  function guideSrc() {
+    const v = CAM.vid, box = $('cam'); if (!v || !v.videoWidth || !box || !CAM.g) return null;
+    const vw = v.videoWidth, vh = v.videoHeight, cw = box.clientWidth, ch = box.clientHeight, k = Math.max(cw / vw, ch / vh), ox = (cw - vw * k) / 2, oy = (ch - vh * k) / 2;
+    const px = CAM.g.w * G_PAD, py = CAM.g.h * G_PAD;
+    let sx = (CAM.g.x - px - ox) / k, sy = (CAM.g.y - py - oy) / k, sw = (CAM.g.w + 2 * px) / k, sh = (CAM.g.h + 2 * py) / k;
+    sx = Math.max(0, sx); sy = Math.max(0, sy); sw = Math.min(vw - sx, sw); sh = Math.min(vh - sy, sh);
+    return sw > 10 && sh > 10 ? { sx: sx, sy: sy, sw: sw, sh: sh } : null;
+  }
+  function frame(full) {
+    const v = CAM.vid; if (!v || !v.videoWidth) return null;
+    const gs0 = guideSrc();
+    if (gs0) { const k = Math.min(1.6, (full ? 1800 : 1280) / gs0.sw), cv = document.createElement('canvas'); cv.width = Math.round(gs0.sw * k); cv.height = Math.round(gs0.sh * k);
+      const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(v, gs0.sx, gs0.sy, gs0.sw, gs0.sh, 0, 0, cv.width, cv.height); return cv; }
+    const W = v.videoWidth, H = v.videoHeight, cv = document.createElement('canvas');
+    let sx = 0, sy = 0, sw = W, sh = H; if (!full) { sx = W * 0.04; sw = W * 0.92; sy = H * 0.12; sh = H * 0.76; }
+    const k = Math.min(1, (full ? 1800 : 1280) / sw); cv.width = Math.round(sw * k); cv.height = Math.round(sh * k);
+    const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height); return cv;
+  }
+  function loop() {
+    clearTimeout(CAM.loopT);
+    if (!CAM.on || !CAM.vid) return;
+    if (CAM.pause || $('sh').classList.contains('on')) { CAM.loopT = setTimeout(loop, 300); return; }
+    decoder().then(d => { const src = frame(false); /* v158: 바코드도 네모 안쪽만 */ if (!src || !CAM.vid.videoWidth) return [];
+        // 가운데가 네모 가장자리 띠(위아래 8% · 좌우 5%)에 있는 바코드 = 옆 박스 라벨이 살짝 걸친 것 → 무시
+        return d.readPos(src).then(a => a.filter(x => x.cy >= src.height * 0.08 && x.cy <= src.height * 0.92 && x.cx >= src.width * 0.05 && x.cx <= src.width * 0.95).map(x => x.v)); })
+      .then(codes => {
+        codes = (codes || []).map(norm).filter((c, i, a) => c && a.indexOf(c) === i);
+        if (codes.length > 1) { camToast('⚠ 바코드가 ' + codes.length + '개 보여요 — 네모 안에 라벨 하나만 들어오게 맞춰 주세요', 'warn', 2500); return; }
+        const c = codes[0];
+        if (c && !(CAM.last[c] && Date.now() - CAM.last[c] < 4000)) { CAM.last[c] = Date.now(); return onCode(c, 'cam'); }
+      }).catch(() => {}).then(() => { if (CAM.on) CAM.loopT = setTimeout(loop, CAM.dec && CAM.dec.kind === 'native' ? 150 : 300); });
+  }
+  // 사진 (예비): 폰 카메라 앱 · 갤러리
+  function imgOf(file) { return new Promise((res, rej) => { const url = URL.createObjectURL(file), im = new Image(); im.onload = () => { const k = Math.min(1, 3000 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url); res(cv); }; im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('사진을 열 수 없습니다.')); }; im.src = url; }); }
+  function scale(cv, w) { if (cv.width <= w) return cv; const r = document.createElement('canvas'), k = w / cv.width; r.width = w; r.height = Math.round(cv.height * k); const g = r.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(cv, 0, 0, r.width, r.height); return r; }
+  function photos(files) {
+    files = Array.from(files || []); let p = Promise.resolve();
+    files.forEach((f, i) => { p = p.then(() => { camToast((files.length > 1 ? '(' + (i + 1) + '/' + files.length + ') ' : '') + '바코드 읽는 중…', 'info', 0);
+      return imgOf(f).then(cv => decoder().then(d => { const T = d.kind === 'native' ? [cv] : [cv, scale(cv, 2000), scale(cv, 1500), scale(cv, 1000)]; let i2 = 0;
+        const nx = () => i2 >= T.length ? Promise.resolve([]) : d.read(T[i2++]).then(a => { a = (a || []).map(norm).filter((c, j, x) => c && x.indexOf(c) === j); return a.length ? a : nx(); }).catch(() => nx()); return nx(); })
+        .then(codes => { camToast('');
+          if (!codes.length) { beep(false); ev('warn', '⚠ 사진에서 바코드를 못 읽었습니다.'); return; }
+          if (codes.length > 1) { beep(false); ev('warn', '⚠ 사진에 바코드가 여러 개 — 붙이지 않았습니다.'); return; }
+          return Promise.resolve(onCode(codes[0], 'photo', cv)).then(waitSheet); }))
+        .catch(e => camToast('⚠ ' + esc(errMsg(e)), 'bad')); }); });
+  }
+  const waitSheet = () => new Promise(r => { const f = () => ($('sh').classList.contains('on') ? setTimeout(f, 250) : r()); setTimeout(f, 50); });
+
+  /* ---------- 찍은 바코드 처리 ---------- */
+  function onCode(code, src, cv) {
+    if (G.view === 'find') return lookup(code);
+    if (G.view === 'out') return outCode(code);
+    if (G.view === 'clean') return cleanCode(code, cv);
+    if (G.view !== 'scan') return;
+    const t = batch(G.b); if (!t) return;
+    const dup = G.boxes.find(x => x.code === code);
+    if (dup && G.mine[code]) return;   // 방금 이 폰에서 붙인 박스가 계속 화면에 있음 → 조용히 넘어감
+    if (dup) { beep(false); G.mine[code] = 1; const l = dup.li != null ? G.lines.find(y => y.b === dup.b && y.li === dup.li) : null;
+      ev('err', esc(code) + ' — ' + (dup.b !== t.id ? '다른 입고 묶음에 이미 찍힌 박스입니다' : l ? '이미 <b>' + esc(l.order) + '</b>에 붙은 박스입니다' : '이미 [엑셀에 없는 박스]로 찍혀 있습니다'));
+      camToast('⚠ ' + esc(code) + ' 이미 찍은 박스', 'bad'); return; }
+    const pic = cv || (src === 'cam' ? frame(true) : null);
+    if (!pic) { ask(code, null); return; }
+    setPause(true); camToast('라벨 글자 읽는 중…', 'info', 0);
+    const to = new Promise(r => setTimeout(() => r(null), CAM.ocrW ? 9000 : 25000));
+    return Promise.race([ocr().then(w => w.recognize(pic).then(r => r.data && r.data.text || '')), to]).catch(() => null).then(txt => {
+      camToast(''); setPause(false); decide(code, txt == null ? null : parse(txt, code));
+    });
+  }
+  function parse(txt, code) {
+    const T = String(txt || '').toUpperCase(), Cc = T.replace(/\s+/g, '');
+    const t = batch(G.b), orders = t ? t.lines.filter(l => l.st === '대기').map(l => l.order).filter(Boolean) : [];
+    const hit = orders.filter(o => Cc.indexOf(norm(o)) >= 0).filter((o, i, a) => a.indexOf(o) === i);
+    const toks = (T.replace(/[^A-Z0-9\n ]/g, ' ').match(/[A-Z]{2}[0-9A-Z]{8,14}/g) || []).concat(Cc.match(/[A-Z]{2}\d{6}[0-9A-Z]{2,8}/g) || [])
+      .filter(x => !/^PD/.test(x) && (x.match(/\d/g) || []).length >= 6 && x !== norm(code)).filter((x, i, a) => a.indexOf(x) === i);
+    const sp = (Cc.replace(/[X×]/g, '*').match(/\d{2,4}(?:\.\d+)?\*\d{1,3}(?:\(\d{1,3}\))?\*\d{1,4}(?:\.\d+)?/g) || []).filter((x, i, a) => a.indexOf(x) === i);
+    const qm = /M\/S\D{0,3}(\d{1,4})/.exec(Cc);
+    return { hit: hit, toks: toks, specs: sp, qty: qm ? Number(qm[1]) : 0 };
+  }
+  const conf = s => norm(s).replace(/O/g, '0').replace(/[IL]/g, '1').replace(/S/g, '5').replace(/B/g, '8').replace(/Z/g, '2');
+  function dist(a, b) { const m = a.length, n = b.length, d = []; for (let i = 0; i <= m; i++) d[i] = [i]; for (let j = 1; j <= n; j++) d[0][j] = j;
+    for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; }
+  function decide(code, R) {
+    const t = batch(G.b); if (!t) return;
+    if (R) {
+      const others = R.toks.filter(x => R.hit.every(h => norm(h) !== x));
+      if (R.hit.length > 1 || (R.hit.length === 1 && others.length) || R.toks.length > 1 || R.specs.length > 1) {
+        beep(false); camToast('⚠ 라벨이 두 장 보여요 — 네모 안에 라벨 하나만 들어오게 맞춰 주세요 (붙이지 않음)', 'warn', 4000);
+        ev('warn', '⚠ ' + esc(code) + ' — 라벨이 두 장 보여서 붙이지 않았습니다. 다시 찍어주세요.'); CAM.last[code] = 0; return;
+      }
+      if (R.hit.length === 1) { const l = t.lines.find(y => y.order === R.hit[0] && y.st === '대기');
+        if (l && R.specs[0] && specN(R.specs[0]) !== specN(l.spec)) return chg(code, l, R, R.qty > 0 && R.qty < 10000 ? R.qty : defQty(t, l), R.hit[0]);
+        if (l) { attachBox(code, l.li, R.qty > 0 && R.qty < 10000 ? R.qty : defQty(t, l), { gn: R.hit[0], spec: R.specs[0] || '', rq: R.qty || '', how: '자동' });
+          camToast('✓ ' + esc(l.order) + ' · ' + esc(l.name || l.code) + ' · ' + esc(l.spec) + ' · ' + esc(l.customer), '', 3500); beep(true); return; } }
+    }
+    ask(code, R);
+  }
+  function defQty(t, l) { const same = G.boxes.filter(x => x.item === l.code && x.qty > 0).sort((a, b) => (b.at || 0) - (a.at || 0))[0]; if (same) return same.qty; const left = r6(l.qty - got(t, l)); return left > 0 ? left : 1; }
+  function ask(code, R, move) {
+    const t = batch(G.b); if (!t) return;
+    const L = t.lines.filter(l => l.st === '대기'); let mode = 'none', best = [];
+    if (R && R.toks.length) { const tok = conf(R.toks[0]); const ds = L.map(l => ({ l: l, d: dist(conf(l.order), tok) })).filter(x => x.d <= 2), mn = Math.min.apply(null, ds.map(x => x.d)); best = ds.filter(x => x.d === mn).map(x => x.l); if (best.length) mode = 'sim'; }
+    if (!best.length && R && R.specs.length) { best = L.filter(l => specN(l.spec) === specN(R.specs[0])); if (best.length) mode = 'spec'; }
+    const left = l => r6(l.qty - got(t, l));
+    const rest = L.filter(l => best.indexOf(l) < 0).sort((a, b) => (left(b) > 0) - (left(a) > 0) || left(b) - left(a));
+    G.sheet = { kind: 'line', code: code, R: R, move: !!move, mode: mode, best: best, rest: rest, q: '', qty: move ? null : (R && R.qty > 0 && R.qty < 10000 ? R.qty : '') };
+    sheet();
+  }
+  function sheet() {
+    const sh = G.sheet; if (!sh) { $('sh').classList.remove('on'); return; }
+    if (sh.kind === 'lot') return lotSheet();
+    if (sh.kind === 'gen') { $('shb').innerHTML = sh.html(); $('sh').classList.add('on'); setPause(true); return; }
+    const t = batch(G.b); if (!t) return;
+    const left = l => r6(l.qty - got(t, l)), qq = String(sh.q || '').trim().toLowerCase(), qn = norm(sh.q);
+    const okQ = l => !qq || norm(l.order).indexOf(qn) >= 0 || [l.name, l.spec, l.code, l.order, l.customer].join(' ').toLowerCase().indexOf(qq) >= 0 || norm(l.spec).replace(/[^0-9]/g, '').indexOf(qq.replace(/[^0-9]/g, '') || '#') >= 0;
+    const card = (l, best) => '<button type="button" class="cand' + (best ? ' best' : '') + '" data-pick="' + l.li + '"><span class="big">' + esc(String(l.order).slice(-4)) + '</span><div style="flex:1;min-width:0"><b>' + esc(l.name || l.code) + '</b><div style="font-weight:700">' + esc(l.spec) + ' · <span class="cu" style="font-size:13px">' + esc(l.customer) + '</span></div><div class="sm">' + esc(l.order) + ' · ' + (left(l) > 0 ? '남은 ' + fmt(left(l)) + '개' : '<span style="color:#16a34a">다 찍음</span>') + '</div></div>' + (best && sh.best.length === 1 ? '<span class="btn pri sm">맞아요</span>' : '<span>›</span>') + '</button>';
+    const R = sh.R;
+    const why = sh.move ? '박스를 옮길 줄을 고르세요.' : sh.mode === 'sim' ? '제조 NO를 <b>' + esc(R.toks[0]) + '</b>로 읽었는데 정확히 같은 줄이 없어요. 가장 비슷한 줄입니다.' : sh.mode === 'spec' ? '제조 NO가 안 보여서 <b>규격 ' + esc(R.specs[0]) + '</b>이 같은 줄만 먼저 보여줍니다.' : '제조 NO를 읽지 못했어요. 라벨의 <b>제조 NO 끝자리</b>를 보고 골라주세요.';
+    const best = sh.best.filter(okQ), rest = sh.rest.filter(okQ);
+    $('shb').innerHTML = '<div style="font-weight:800;font-size:16px;word-break:break-all">' + esc(sh.code) + ' — ' + (sh.mode === 'sim' && sh.best.length === 1 ? '이 줄이 맞나요?' : '어느 줄인가요?') + '</div>' +
+      '<div class="sm" style="margin:2px 0 8px">' + why + (R && R.qty ? ' 박스 수량 <b>' + R.qty + '</b>은 라벨에서 읽었어요.' : '') + '</div>' +
+      '<input type="search" id="shq" value="' + esc(sh.q) + '" placeholder="제조 NO 끝자리 · 품목명 · 규격 숫자로 찾기" autocomplete="off" class="in" style="margin:0">' +
+      best.map(l => card(l, true)).join('') + (best.length && rest.length ? '<div class="sm" style="margin-top:10px">다른 줄</div>' : '') + rest.map(l => card(l, false)).join('') +
+      (!best.length && !rest.length ? '<div class="sm" style="margin-top:10px">맞는 줄이 없습니다.</div>' : '') +
+      (sh.move ? '' : '<div style="display:flex;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap"><span class="sm">박스 수량</span><span class="step"><button type="button" data-q="-1">−</button><input id="shqty" type="number" inputmode="decimal" min="0" value="' + esc(sh.qty == null ? '' : sh.qty) + '" placeholder="자동"><button type="button" data-q="1">＋</button></span><span class="sm">비워 두면 지난번 박스 수량</span></div>') +
+      '<div style="display:flex;gap:8px;margin-top:12px"><button class="btn" style="flex:1" id="shx" type="button">' + (sh.move ? '닫기' : '다시 찍기') + '</button><button class="btn" style="flex:1.4;color:#b91c1c;border-color:#fca5a5" type="button" data-pick="">' + (sh.move ? '엑셀에 없는 박스로 옮기기' : '엑셀에 없는 박스로 두기') + '</button>' + (sh.move ? '<button class="btn" style="color:#b91c1c" type="button" id="shdel">빼기</button>' : '') + '</div>' +
+      (sh.move ? '' : '<div class="sm" style="margin-top:8px">고르면 카메라가 다시 켜져서 다음 박스를 바로 찍습니다.</div>');
+    $('sh').classList.add('on'); setPause(true);
+  }
+  function closeSheet() { $('sh').classList.remove('on'); G.sheet = null; setPause(false); }
+  $('shb').addEventListener('input', e => {
+    const sh = G.sheet; if (!sh) return;
+    if (sh.kind === 'gen') { if (sh.input) sh.input(e); return; }
+    if (e.target.id === 'shq') { sh.q = e.target.value; const pos = e.target.selectionStart; sheet(); const i = $('shq'); i.focus(); try { i.setSelectionRange(pos, pos); } catch (x) { /* */ } }
+    if (e.target.id === 'shqty') sh.qty = e.target.value;
+  });
+  $('shb').addEventListener('click', e => {
+    const sh = G.sheet; if (!sh) return;
+    const st = e.target.closest('[data-q]'); if (st) { const v = Math.max(1, (Number($('shqty').value) || 0) + Number(st.dataset.q)); $('shqty').value = v; sh.qty = v; return; }
+    if (e.target.closest('#shx')) { if (sh.code) CAM.last[sh.code] = 0; closeSheet(); return; }
+    if (sh.kind === 'lot') return lotClick(e, sh);
+    if (sh.kind === 'gen') return sh.click(e);
+    if (e.target.closest('#shdel')) { closeSheet(); boxEdit(sh.code, 'del'); return; }
+    const p = e.target.closest('[data-pick]'); if (!p) return;
+    const li = p.dataset.pick === '' ? null : Number(p.dataset.pick);
+    closeSheet();
+    if (sh.move) { boxEdit(sh.code, 'move', { li: li }); return; }
+    const t = batch(G.b), l = li != null ? t.lines.find(y => y.li === li) : null;
+    const qv = Number(sh.qty) > 0 ? Number(sh.qty) : l ? defQty(t, l) : 0;
+    if (!(qv > 0)) { toast('엑셀에 없는 박스는 박스 수량을 입력하세요.', true); G.sheet = sh; sheet(); return; }
+    const R = sh.R || {};
+    if (l && R.specs && R.specs[0] && specN(R.specs[0]) !== specN(l.spec)) return chg(sh.code, l, R, qv, (R.hit && R.hit[0]) || (R.toks && R.toks[0]) || '');
+    attachBox(sh.code, li, qv, { gn: (R.hit && R.hit[0]) || (R.toks && R.toks[0]) || '', spec: (R.specs && R.specs[0]) || '', rq: R.qty || '', how: li == null ? '없음' : sh.mode === 'sim' ? '비슷' : sh.mode === 'spec' ? '규격' : '고름' });
+    beep(true);
+  });
+  function ev(k, m) { G.ev.unshift({ k: k, m: m, at: Date.now() }); G.ev = G.ev.slice(0, 6); render(true); }
+  function attachBox(code, li, qty, meta) {
+    const t = batch(G.b); if (!t) return;
+    const l = li != null ? t.lines.find(y => y.li === li) : null;
+    G.mine[code] = 1;
+    const box = Object.assign({ code: code, b: t.id, li: l ? l.li : null, order: l ? l.order : '', item: l ? l.code : '', customer: l ? l.customer : '', qty: qty, left: qty, st: l ? '매칭' : '없음', at: Date.now(), by: C.user, _p: 1, _new: 1 }, meta || {});
+    if (box.tgt && box.tgt.code) { box.item = box.tgt.code; box.customer = box.tgt.customer; }
+    G.boxes.forEach(x => { delete x._new; }); G.boxes.push(box); render(true);
+    G.q = G.q.then(() => api('bcScan', Object.assign({ b: t.id, code: code, li: l ? l.li : '', qty: qty }, meta || {})).then(r => { Object.assign(box, r.box || {}, { _p: 0 }); render(true); })
+      .catch(e => { G.boxes = G.boxes.filter(x => x !== box); if (errMsg(e) !== '__auth') ev('err', '⚠ ' + esc(errMsg(e))); beep(false); render(true); }));
+  }
+  function boxEdit(code, act, more) {
+    const x = G.boxes.find(y => y.code === code && y.b === G.b); if (!x) return;
+    const prev = Object.assign({}, x), t = batch(G.b);
+    if (act === 'del') G.boxes = G.boxes.filter(y => y !== x);
+    if (act === 'qty') { x.qty = x.left = more.qty; }
+    if (act === 'move') { const l = more.li != null ? t.lines.find(y => y.li === more.li) : null; Object.assign(x, { li: l ? l.li : null, order: l ? l.order : '', item: l ? l.code : '', customer: l ? l.customer : '', st: l ? '매칭' : '없음', how: '옮김' }); }
+    render(true);
+    G.q = G.q.then(() => api('bcEdit', Object.assign({ act: act, b: G.b, code: code }, more || {})).catch(e => { if (act === 'del') G.boxes.push(prev); else Object.assign(x, prev); fail(e); render(true); }));
+  }
+
+  /* ---------- 출고 ---------- */
+  function outCode(code) {
+    if (G.out.some(x => x.code === code)) return;   // 방금 담은 박스가 계속 화면에 있음 → 조용히 넘어감
+    if (G.sent[code]) { camToast('이미 앱 장바구니로 보낸 박스입니다', 'warn', 1500); return; }
+    const x = G.stock.find(y => y.code === code);
+    if (x) return outAdd(x);
+    camToast(esc(code) + ' 확인 중…', 'info', 0);
+    return api('bcFind', { code: code }).then(r => {
+      camToast('');
+      if (r.none) { beep(false); ev('warn', '？ ' + esc(code) + ' — 등록되지 않은 바코드입니다. <button class="btn sm" type="button" data-lotask="' + esc(code) + '">📦 예전 재고에 붙이기</button>'); return; }
+      const b = r.box;
+      if (b.st === '재고' && b.left > 0) { G.stock.push(b); return outAdd(b); }
+      beep(false);
+      ev('err', '⚠ ' + esc(code) + ' — ' + (b.st === '출고' || b.st === '재고' ? '이미 다 출고된 박스입니다' + (b.outAt ? ' (마지막 출고 ' + esc(ts(b.outAt)) + ')' : '') : b.st === '매칭' ? '아직 [입고 확인] 전인 박스입니다' : b.st === '없음' ? '엑셀에 없는 박스로 찍혀 입고되지 않은 박스입니다' : '출고할 수 없는 박스입니다 (' + esc(b.st) + ')'));
+    }).catch(e => { camToast(''); fail(e); });
+  }
+  function outAdd(x) {
+    const key = x.order + '|' + x.item + '|' + x.customer, l = lotOf(key);
+    const used = r6(G.out.filter(y => y.key === key).reduce((t, y) => t + y.qty, 0)), can = l ? r6(l.remain - used) : x.left;
+    if (l && !(can > 0)) { beep(false); ev('err', '⚠ ' + esc(x.code) + ' — ' + esc(x.order) + ' 잔량을 이미 다 담았습니다.'); return; }
+    G.out.forEach(y => { delete y._new; });
+    G.out.push({ code: x.code, key: key, qty: Math.min(x.left, can), left: x.left, order: x.order, name: l ? l.name : x.item, spec: l ? l.spec : '', customer: x.customer, _new: 1 });
+    beep(true); camToast('✓ ' + esc(l ? l.name : x.item) + ' · ' + esc(l ? l.spec : '') + ' · ' + esc(x.customer) + ' · 박스 ' + fmt(x.left) + '개 담음', '', 3000);
+    render(true);
+  }
+
+  /* ---------- 박스 조회 · 예전 재고에 붙이기 ---------- */
+  function lookup(code) {
+    G.find = { code: code, wait: 1 }; render(true);
+    return api('bcFind', { code: code }).then(r => { G.find = r.none ? { code: code, none: 1 } : r; beep(!r.none); render(true); }).catch(e => { G.find = null; fail(e); render(true); });
+  }
+  function lotAsk(code) { G.sheet = { kind: 'lot', code: code, q: '', qty: '' }; lotSheet(); }
+  function lotSheet() {
+    const sh = G.sheet, qq = String(sh.q || '').trim().toLowerCase(), qn = norm(sh.q);
+    const used = k => r6(G.stock.filter(x => x.order + '|' + x.item + '|' + x.customer === k).reduce((t, x) => t + x.left, 0));
+    const L = G.lots.filter(l => r6(l.remain - used(l.key)) > 0).filter(l => !qq || norm(l.order).indexOf(qn) >= 0 || [l.name, l.spec, l.code, l.order, l.customer].join(' ').toLowerCase().indexOf(qq) >= 0)
+      .sort((a, b) => ((b.sup ? 1 : 0) - (a.sup ? 1 : 0)) || String(b.inDate || '').localeCompare(String(a.inDate || '')));
+    $('shb').innerHTML = '<div style="font-weight:800;font-size:16px;word-break:break-all">' + esc(sh.code) + ' — 예전 재고에 붙이기</div>' +
+      '<div class="sm" style="margin:2px 0 8px">이미 입고된 오더 중 이 박스가 들어 있는 오더를 고르세요. 라벨의 <b>제조 NO</b>(= 오더번호)·규격을 보고 찾으면 됩니다.</div>' +
+      '<input type="search" id="shq" value="' + esc(sh.q) + '" placeholder="제조 NO 끝자리 · 품목명 · 규격으로 찾기" autocomplete="off" class="in" style="margin:0">' +
+      '<div style="display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap"><span class="sm">박스 수량</span><span class="step"><button type="button" data-q="-1">−</button><input id="shqty" type="number" inputmode="decimal" min="0" value="' + esc(sh.qty) + '" placeholder="필수"><button type="button" data-q="1">＋</button></span><span class="sm">라벨의 수량 (지금 박스에 남은 개수)</span></div>' +
+      (L.length ? L.slice(0, 40).map(l => { const free = r6(l.remain - used(l.key)); return '<button type="button" class="cand" data-lot="' + esc(l.key) + '"><span class="big">' + esc(String(l.order).slice(-4)) + '</span><div style="flex:1;min-width:0"><b>' + esc(l.name || l.code) + '</b><div style="font-weight:700">' + esc(l.spec) + ' · <span class="cu" style="font-size:13px">' + esc(l.customer) + '</span></div><div class="sm">' + esc(l.order) + ' · 입고 ' + esc(l.inDate || '-') + ' · 잔량 ' + fmt(l.remain) + (free < l.remain ? ' (박스 없는 ' + fmt(free) + ')' : '') + '</div></div><span>›</span></button>'; }).join('') + (L.length > 40 ? '<div class="sm" style="margin-top:8px">' + (L.length - 40) + '개 더 있습니다. 검색으로 좁히세요.</div>' : '') : '<div class="sm" style="margin-top:10px">맞는 오더가 없습니다.</div>') +
+      '<div style="display:flex;gap:8px;margin-top:12px"><button class="btn" style="flex:1" id="shx" type="button">닫기</button></div>';
+    $('sh').classList.add('on'); setPause(true);
+  }
+  function lotClick(e, sh) {
+    const b = e.target.closest('[data-lot]'); if (!b) return;
+    const qty = Number($('shqty').value);
+    if (!(qty > 0)) { toast('박스 수량을 먼저 입력하세요.', true); $('shqty').focus(); return; }
+    closeSheet(); busy(true);
+    api('bcLotAttach', { code: sh.code, key: b.dataset.lot, qty: qty }).then(r => {
+      busy(false); toast(r.message || '박스를 붙였습니다.'); beep(true);
+      if (r.box) { G.stock.push(r.box); if (G.view === 'out') outAdd(r.box); else if (G.view === 'find') { G.find = { box: r.box }; render(true); } }
+    }).catch(x => { busy(false); fail(x); });
+  }
+
+  /* ================= v156 규격 변경 · 예전 재고 정리 (재고관리 앱과 같은 규칙) ================= */
+  const nameN = s => String(s || '').toUpperCase().replace(/\s+/g, '');
+  function sameItems(name, spec, cust) {
+    return (G.items || []).filter(i => nameN(i.name) === nameN(name) && specN(i.spec) === specN(spec))
+      .sort((a, b) => ((b.customer === cust) - (a.customer === cust)) || String(a.code).localeCompare(String(b.code)));
+  }
+  function gs(o) { G.sheet = Object.assign({ kind: 'gen' }, o); $('shb').innerHTML = o.html(); $('sh').classList.add('on'); setPause(true); }
+  const specDiff = (a, b) => { const A = String(a || ''), B = String(b || ''); let i = 0; while (i < A.length && i < B.length && A[i] === B[i]) i++; let j = 0; while (j < A.length - i && j < B.length - i && A[A.length - 1 - j] === B[B.length - 1 - j]) j++; return esc(B.slice(0, i)) + '<em>' + esc(B.slice(i, B.length - j)) + '</em>' + esc(B.slice(B.length - j)); };
+  const wn = (a, b, la, lb) => '<div class="wn"><div class="sm">' + la + '</div><div class="sp">' + esc(a) + '</div><div class="sm" style="margin-top:4px">' + lb + '</div><div class="sp">' + specDiff(a, b) + '</div></div>';
+  const itemCard = (i, cust, btn, attr) => '<button type="button" class="cand' + (i.customer === cust ? ' best' : '') + '" ' + attr + '><div style="flex:1;min-width:0"><b>' + esc(i.code) + '</b> <span class="tag ' + (i.customer === cust ? 'same' : 'oth') + '">' + (i.customer === cust ? '같은 업체' : '다른 업체') + '</span><div style="font-weight:700">' + esc(i.name) + ' · ' + esc(i.spec) + '</div><div class="sm"><span class="cu">' + esc(i.customer) + '</span> · 재고 ' + fmt(i.stock) + '</div></div><span class="btn pri sm">' + btn + '</span></button>';
+  function newForm(name, spec, cust, goLabel) {
+    const custs = Array.from(new Set((G.items || []).map(i => i.customer).concat([cust]))).filter(Boolean).sort((a, b) => (b === cust) - (a === cust) || a.localeCompare(b));
+    return '<div style="font-weight:800;font-size:16px;margin-top:6px">＋ 새 품목 만들기</div><div class="sm">품명(스펙)은 오더 품명 그대로, 규격은 라벨에서 읽은 값입니다.</div>' +
+      '<div class="fld"><label>품명 (스펙 · 고정)</label><input readonly value="' + esc(name) + '"></div><div class="fld"><label>규격 (라벨에서 읽음 · 고칠 수 있음)</label><input id="nf-spec" value="' + esc(spec) + '"></div>' +
+      '<div class="fld"><label>업체 (납품처)</label><select id="nf-cust">' + custs.map(c => '<option value="' + esc(c) + '"' + (c === cust ? ' selected' : '') + '>' + esc(c) + (c === cust ? ' (원래 오더 업체)' : '') + '</option>').join('') + '</select></div>' +
+      '<div class="fld"><label>품목코드 (모르면 비워 두세요 → 임시 코드, 나중에 바꿀 수 있음)</label><input id="nf-code" autocapitalize="characters" placeholder="예: P0130"></div>' +
+      '<div style="display:flex;gap:8px;margin-top:12px"><button class="btn" type="button" data-nf="back" style="flex:1">◀ 뒤로</button><button class="btn tl2" type="button" data-nf="go" style="flex:2">' + (goLabel || '만들고 이 박스 붙이기') + '</button></div>';
+  }
+  function newRead(name) {
+    const spec = $('nf-spec').value.trim(), cust = $('nf-cust').value, code = $('nf-code').value.trim().toUpperCase();
+    if (!spec) { toast('규격을 입력하세요.', true); return null; }
+    if (code && !/^[\w\-.]{1,40}$/.test(code)) { toast('품목코드는 영어·숫자·-·. 로만 입력하세요.', true); return null; }
+    const ex = code && (G.items || []).find(i => i.code === code && i.customer === cust);
+    if (ex && specN(ex.spec) !== specN(spec)) { toast(code + ' 는 이미 다른 규격(' + ex.spec + ')으로 쓰고 있는 품목코드입니다.', true); return null; }
+    return ex ? { code: ex.code, customer: ex.customer, name: ex.name, spec: ex.spec } : { code: code, customer: cust, name: name, spec: spec, isNew: 1 };
+  }
+  // 입고: 제조 NO는 맞는데 라벨 규격이 다름
+  function chg(code, l, R, qty, gn) {
+    const t = batch(G.b); if (!t) return;
+    const sp = R.specs[0], meta = { gn: gn || '', spec: sp, rq: R.qty || '' };
+    const prev = t.boxes.filter(x => x.li === l.li && !x._p && x.spec && specN(x.spec) === specN(sp) && (x.tgt || x.how === '규격기록' || x.how === '규격자동')).sort((a, b) => (b.at || 0) - (a.at || 0))[0];
+    if (prev) { attachBox(code, l.li, qty, Object.assign(meta, { how: '규격자동' }, prev.tgt && prev.tgt.code ? { tgt: { code: prev.tgt.code, customer: prev.tgt.customer, name: prev.tgt.name, spec: prev.tgt.spec } } : {}));
+      camToast('✓ ' + esc(l.order) + ' · 규격 변경 ' + esc(sp) + (prev.tgt ? ' → ' + esc(prev.tgt.code) : ' (원래 품목)') + ' · ' + fmt(qty) + '개', 'chg', 3500); beep(true); return; }
+    const same = sameItems(l.name, sp, l.customer).filter(i => !(i.code === l.code && i.customer === l.customer));
+    let form = false;
+    const html = () => form ? newForm(l.name || l.code, sp, l.customer) :
+      '<div style="font-weight:800;font-size:16px;word-break:break-all">' + esc(code) + ' — 규격이 바뀌었어요</div><div class="sm" style="margin:2px 0 6px">제조 NO <b>' + esc(l.order) + '</b> → 엑셀 줄 <b>' + esc(l.name || l.code) + '</b> (스펙은 같음) · <span class="cu">' + esc(l.customer) + '</span> · 박스 ' + fmt(qty) + '개</div>' +
+      wn(l.spec, sp, '엑셀 규격', '라벨 규격') +
+      (same.length ? '<div class="sm" style="margin-top:8px;font-weight:700;color:#111">같은 스펙·규격 품목 ' + same.length + '개</div>' + same.map((i, k) => itemCard(i, l.customer, '이 품목으로', 'data-chg="item" data-k="' + k + '"')).join('') : '<div class="ev warn" style="margin-top:8px">같은 스펙·규격 품목이 없습니다.</div>') +
+      '<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">' + (same.length ? '' : '<button class="btn tl2" style="flex:1 1 100%" type="button" data-chg="new">＋ 새 품목 만들기 (' + esc(l.name || l.code) + ' · ' + esc(sp) + ')</button>') +
+      '<button class="btn" style="flex:1 1 100%" type="button" data-chg="keep">원래 품목 ' + esc(l.code) + '로 입고 (규격 변경만 기록)</button>' + (same.length ? '<button class="btn" style="flex:1 1 100%" type="button" data-chg="new">＋ 새 품목 만들기</button>' : '') +
+      '<button class="btn" style="flex:1;color:#b91c1c;border-color:#fca5a5" type="button" data-chg="none">다른 제품 → 엑셀에 없는 박스</button><button class="btn" style="flex:1" type="button" id="shx">다시 찍기</button></div>' +
+      '<div class="sm" style="margin-top:8px">한 번 고르면 <b>' + esc(l.order) + ' + ' + esc(sp) + '</b> 박스는 다음부터 자동으로 같은 쪽으로 갑니다. 원래 주문은 그만큼 입고된 것으로 처리됩니다.</div>';
+    const done = m => { closeSheet(); attachBox(code, l.li, qty, Object.assign(meta, m)); beep(true); };
+    gs({ code: code, html: html, click: e => {
+      const b = e.target.closest('[data-chg],[data-nf]'); if (!b) return; const a = b.dataset.chg || b.dataset.nf;
+      if (a === 'item') { const i = same[Number(b.dataset.k)]; return done({ how: '규격변경', tgt: { code: i.code, customer: i.customer, name: i.name, spec: i.spec } }); }
+      if (a === 'keep') return done({ how: '규격기록' });
+      if (a === 'none') { closeSheet(); attachBox(code, null, qty, Object.assign(meta, { how: '없음' })); beep(true); return; }
+      if (a === 'new') { form = true; $('shb').innerHTML = html(); return; }
+      if (a === 'back') { form = false; $('shb').innerHTML = html(); return; }
+      if (a === 'go') { const tg = newRead(l.name || l.code); if (tg) done({ how: '규격변경', tgt: tg }); }
+    } });
+  }
+  function splitTxt(t, l) {
+    const bx = t.boxes.filter(x => x.li === l.li); if (!bx.some(x => x.spec && specN(x.spec) !== specN(l.spec))) return '';
+    const g = {}; bx.forEach(x => { const ch = x.spec && specN(x.spec) !== specN(l.spec), k = ch ? x.spec + '|' + (x.tgt && x.tgt.code || '') : '='; const o = g[k] = g[k] || { ch: ch, spec: x.spec, to: x.tgt && x.tgt.code, q: 0 }; o.q = r6(o.q + (Number(x.qty) || 0)); });
+    return '<br><span style="font-size:12px">' + Object.keys(g).map(k => { const o = g[k]; return o.ch ? '<span style="color:#6d28d9;font-weight:700">' + esc(o.spec) + (o.to ? '→' + esc(o.to) : ' (원래 품목)') + ' <b>' + fmt(o.q) + '</b></span>' : '엑셀 규격 <b>' + fmt(o.q) + '</b>'; }).join(' · ') + '</span>';
+  }
+
+  /* ---------- 예전 재고 정리 ---------- */
+  const SESS = 'sc_sess';
+  function sess() { let o = null; try { o = JSON.parse(ls.get(SESS) || 'null'); } catch (e) { o = null; } if (!o || o.u !== C.user) o = { u: C.user, keys: [] }; return o; }
+  function sessAdd(k) { const o = sess(); if (o.keys.indexOf(k) < 0) o.keys.push(k); ls.set(SESS, JSON.stringify(o)); }
+  function sessDel(ks) { const o = sess(); o.keys = o.keys.filter(k => ks.indexOf(k) < 0); ls.set(SESS, JSON.stringify(o)); }
+  const lotK = x => x.order + '|' + x.item + '|' + x.customer;
+  const boxed = k => r6(G.stock.filter(x => lotK(x) === k).reduce((s, x) => s + (Number(x.left) || 0), 0));
+  const cleanLots = () => G.lots.filter(l => l.remain > 0 && l.sup);
+  const lotState = l => { const b = boxed(l.key); return b <= 0 ? 'none' : Math.abs(b - l.remain) < 1e-9 ? 'ok' : 'part'; };
+  function cleanCode(code, cv) {
+    const known = G.stock.find(x => x.code === code) || G.boxes.find(x => x.code === code);
+    if (known) { if (G.mine[code]) return; G.mine[code] = 1; beep(false); ev('err', '⚠ ' + esc(code) + ' — 이미 등록된 박스입니다' + (known.order ? ' (' + esc(known.order) + ')' : '')); return; }
+    const pic = cv || (CAM.vid ? frame(true) : null);
+    if (!pic) return cleanDecide(code, null);
+    setPause(true); camToast('라벨 글자 읽는 중…', 'info', 0);
+    const to = new Promise(r => setTimeout(() => r(null), CAM.ocrW ? 9000 : 25000));
+    return Promise.race([ocr().then(w => w.recognize(pic).then(r => r.data && r.data.text || '')), to]).catch(() => null).then(txt => { camToast(''); setPause(false); return cleanDecide(code, txt == null ? null : parseLot(txt, code)); });
+  }
+  function parseLot(txt, code) {
+    const T = String(txt || '').toUpperCase(), Cc = T.replace(/\s+/g, ''), lots = cleanLots();
+    const hitL = lots.filter(l => l.order && Cc.indexOf(norm(l.order)) >= 0);
+    const toks = (T.replace(/[^A-Z0-9\n ]/g, ' ').match(/[A-Z]{2}[0-9A-Z]{8,14}/g) || []).concat(Cc.match(/[A-Z]{2}\d{6}[0-9A-Z]{2,8}/g) || []).filter(x => !/^PD/.test(x) && (x.match(/\d/g) || []).length >= 6 && x !== norm(code)).filter((x, i, a) => a.indexOf(x) === i);
+    const sp = (Cc.replace(/[X×]/g, '*').match(/\d{2,4}(?:\.\d+)?\*\d{1,3}(?:\(\d{1,3}\))?\*\d{1,4}(?:\.\d+)?/g) || []).filter((x, i, a) => a.indexOf(x) === i);
+    const qm = /M\/S\D{0,3}(\d{1,4})/.exec(Cc);
+    return { hitL: hitL, toks: toks, specs: sp, qty: qm ? Number(qm[1]) : 0 };
+  }
+  function cleanDecide(code, R) {
+    const lots = cleanLots();
+    if (R) {
+      const ords = Array.from(new Set(R.hitL.map(l => l.order)));
+      if (ords.length > 1 || R.toks.length > 1 || R.specs.length > 1) { beep(false); camToast('⚠ 라벨이 두 장 보여요 — 네모 안에 라벨 하나만 들어오게 맞춰 주세요', 'warn', 4000); ev('warn', '⚠ ' + esc(code) + ' — 라벨이 두 장 보여서 붙이지 않았습니다.'); CAM.last[code] = 0; return; }
+      if (R.hitL.length === 1) return lotGo(code, R.hitL[0], R, '자동');
+      const gn = R.toks[0];
+      if (gn) { const pb = G.stock.filter(x => x.gn && norm(x.gn) === norm(gn)).sort((a, b) => (b.at || 0) - (a.at || 0))[0]; const pl = pb && lots.find(l => l.key === lotK(pb)); if (pl) return lotGo(code, pl, R, '같이'); }
+    }
+    return lotAskC(code, R);
+  }
+  function lotAskC(code, R) {
+    const lots = cleanLots(), free = l => r6(l.remain - boxed(l.key)), sp = R && R.specs[0];
+    const best = sp ? lots.filter(l => specN(l.spec) === specN(sp) && free(l) > 0).sort((a, b) => (/^AA/.test(b.order) - /^AA/.test(a.order)) || String(a.inDate || '').localeCompare(String(b.inDate || ''))) : [];
+    let q = '', qty = R && R.qty > 0 && R.qty < 10000 ? R.qty : '';
+    const card = (l, isB, one) => '<button type="button" class="cand' + (isB ? ' best' : '') + '" data-lk="' + esc(l.key) + '"><span class="big" style="font-size:16px">' + esc(String(l.order).slice(-4)) + '</span><div style="flex:1;min-width:0"><b>' + esc(l.order) + '</b>' + (/^AA/.test(l.order) ? ' <span class="tag aa">자동 번호</span>' : '') + '<div style="font-weight:700">' + esc(l.name) + ' · ' + esc(l.spec) + ' · <span class="cu">' + esc(l.customer) + '</span></div><div class="sm">입고 ' + esc(l.inDate || '-') + ' · 잔량 ' + fmt(l.remain) + ' · 박스 없는 ' + fmt(free(l)) + '</div></div>' + (one ? '<span class="btn pri sm">맞아요</span>' : '<span>›</span>') + '</button>';
+    const html = () => { const qq = q.trim().toLowerCase(), qn = norm(q), ok = l => !qq || norm(l.order).indexOf(qn) >= 0 || [l.name, l.spec, l.code, l.order, l.customer].join(' ').toLowerCase().indexOf(qq) >= 0;
+      const B = best.filter(ok), rest = lots.filter(l => best.indexOf(l) < 0 && ok(l)).sort((a, b) => (free(b) > 0) - (free(a) > 0) || String(a.inDate || '').localeCompare(String(b.inDate || '')));
+      return '<div style="font-weight:800;font-size:16px;word-break:break-all">' + esc(code) + ' — ' + (B.length === 1 ? '이 오더가 맞나요?' : '어느 오더인가요?') + '</div><div class="sm" style="margin:2px 0 6px">' + (R && R.toks[0] ? '제조 NO <b>' + esc(R.toks[0]) + '</b>와 같은 오더가 없어요. 예전에 <b>자동 번호</b>로 입고됐을 수 있어요.<br>' : R ? '제조 NO를 읽지 못했어요.<br>' : '') + (sp ? '라벨 규격 <b>' + esc(sp) + '</b>와 같은 재고 중 박스가 덜 붙은 오더입니다.' : '오더번호·품목명·규격으로 찾아 고르세요.') + '</div>' +
+        '<input type="search" id="lk-q" class="in" style="margin:0" value="' + esc(q) + '" placeholder="오더번호 끝자리 · 품목명 · 규격으로 찾기" autocomplete="off">' +
+        '<div style="display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap"><span class="sm">박스 수량</span><span class="step"><button type="button" data-lq="-1">−</button><input id="lk-qty" type="number" inputmode="decimal" min="0" value="' + esc(qty) + '" placeholder="필수"><button type="button" data-lq="1">＋</button></span><span class="sm">' + (R && R.qty ? '라벨에서 읽음' : '라벨의 수량') + '</span></div>' +
+        B.map(l => card(l, true, B.length === 1)).join('') + (B.length && rest.length ? '<div class="sm" style="margin-top:10px">다른 오더</div>' : '') + rest.slice(0, 40).map(l => card(l, false)).join('') + (!B.length && !rest.length ? '<div class="sm" style="margin-top:10px">맞는 오더가 없습니다.</div>' : '') +
+        (R && R.toks[0] ? '<div class="sm" style="margin-top:8px">고르면 <b>같은 제조 NO(' + esc(R.toks[0]) + ')</b> 박스는 다음부터 이 오더로 자동으로 붙습니다. 박스에는 실제 제조 NO가 함께 기록됩니다.</div>' : '') +
+        '<div style="display:flex;gap:8px;margin-top:12px"><button class="btn" style="flex:1" id="shx" type="button">다시 찍기</button></div>'; };
+    gs({ code: code, html: html,
+      input: e => { if (e.target.id === 'lk-q') { q = e.target.value; const pos = e.target.selectionStart; $('shb').innerHTML = html(); const i = $('lk-q'); i.focus(); try { i.setSelectionRange(pos, pos); } catch (x) { /* */ } } if (e.target.id === 'lk-qty') qty = e.target.value; },
+      click: e => { const st = e.target.closest('[data-lq]'); if (st) { qty = Math.max(1, (Number($('lk-qty').value) || 0) + Number(st.dataset.lq)); $('lk-qty').value = qty; return; }
+        const b = e.target.closest('[data-lk]'); if (!b) return; if (!(Number(qty) > 0)) { toast('박스 수량을 먼저 입력하세요.', true); $('lk-qty').focus(); return; }
+        const l = G.lots.find(x => x.key === b.dataset.lk); closeSheet(); lotGo(code, l, Object.assign({}, R || { toks: [], specs: [] }, { qty: Number(qty) }), '고름'); } });
+  }
+  function lotGo(code, l, R, how) {
+    const qty = R && R.qty > 0 && R.qty < 10000 ? R.qty : 0;
+    if (!qty) { let qv = ''; return gs({ code: code, html: () => '<div style="font-weight:800;font-size:16px;word-break:break-all">' + esc(code) + ' — 박스 수량</div><div class="sm" style="margin:2px 0 8px"><b>' + esc(l.order) + '</b> ' + esc(l.name) + ' · ' + esc(l.spec) + ' · <span class="cu">' + esc(l.customer) + '</span><br>라벨의 수량을 못 읽었어요. 박스에 든 개수를 넣으세요.</div><span class="step"><button type="button" data-lq="-1">−</button><input id="lk-qty" type="number" inputmode="decimal" min="0" placeholder="필수"><button type="button" data-lq="1">＋</button></span><div style="display:flex;gap:8px;margin-top:12px"><button class="btn" style="flex:1" id="shx" type="button">다시 찍기</button><button class="btn pri" style="flex:2" type="button" data-lgo="1">붙이기</button></div>',
+      input: e => { if (e.target.id === 'lk-qty') qv = e.target.value; },
+      click: e => { const st = e.target.closest('[data-lq]'); if (st) { qv = Math.max(1, (Number($('lk-qty').value) || 0) + Number(st.dataset.lq)); $('lk-qty').value = qv; return; } if (!e.target.closest('[data-lgo]')) return; if (!(Number(qv) > 0)) { toast('박스 수량을 입력하세요.', true); return; } closeSheet(); lotGo(code, l, Object.assign({}, R || { toks: [], specs: [] }, { qty: Number(qv) }), how); } }); }
+    const sp = R && R.specs && R.specs[0];
+    const meta = { code: code, key: l.key, qty: qty, gn: (R && ((R.hitL && R.hitL[0] && R.hitL[0].order) || R.toks[0])) || '', spec: sp || '', rq: (R && R.qty) || '', how: how };
+    if (sp && specN(sp) !== specN(l.spec)) return lotSpec(meta, l, sp);
+    lotSend(meta);
+  }
+  function lotSpec(meta, l, sp) {
+    const same = sameItems(l.name, sp, l.customer).filter(i => !(i.code === l.code && i.customer === l.customer)), mq = Math.min(meta.qty, l.remain);
+    let form = false;
+    const html = () => form ? newForm(l.name, sp, l.customer, '만들고 재고 옮기기') :
+      '<div style="font-weight:800;font-size:16px;word-break:break-all">' + esc(meta.code) + ' — 규격이 달라요</div><div class="sm" style="margin:2px 0 6px">오더 <b>' + esc(l.order) + '</b>는 <b>' + esc(l.code) + '</b>로 재고가 잡혀 있는데, 라벨 규격이 다릅니다. 박스 ' + fmt(meta.qty) + '개</div>' +
+      wn(l.spec, sp, '재고 품목 ' + esc(l.code) + ' 규격', '라벨 규격') +
+      (same.length ? '<div class="sm" style="margin-top:8px;font-weight:700;color:#111">재고를 맞는 품목으로 옮기기</div>' + same.map((i, k) => itemCard(i, l.customer, '옮기기', 'data-ls="item" data-k="' + k + '"').replace('</div></div><span', '</div><div class="sm">' + esc(l.code) + ' <b>−' + fmt(mq) + '</b> → ' + esc(i.code) + ' <b>+' + fmt(mq) + '</b> (옮김 기록 남음)</div></div><span')).join('') : '<div class="ev warn" style="margin-top:8px">같은 스펙·규격 품목이 없습니다.</div>') +
+      '<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn ' + (same.length ? '' : 'tl2') + '" style="flex:1 1 100%" type="button" data-ls="new">＋ 새 품목 만들어서 옮기기</button><button class="btn" style="flex:1 1 100%" type="button" data-ls="keep">옮기지 않고 ' + esc(l.code) + '에 붙이기 (규격 다름만 기록)</button><button class="btn" style="flex:1" id="shx" type="button">다시 찍기</button></div>';
+    gs({ code: meta.code, html: html, click: e => {
+      const b = e.target.closest('[data-ls],[data-nf]'); if (!b) return; const a = b.dataset.ls || b.dataset.nf;
+      if (a === 'item') { const i = same[Number(b.dataset.k)]; closeSheet(); return lotSend(Object.assign(meta, { move: { code: i.code, customer: i.customer, name: i.name, spec: i.spec } })); }
+      if (a === 'keep') { closeSheet(); return lotSend(Object.assign(meta, { how: '규격기록' })); }
+      if (a === 'new') { form = true; $('shb').innerHTML = html(); return; }
+      if (a === 'back') { form = false; $('shb').innerHTML = html(); return; }
+      if (a === 'go') { const tg = newRead(l.name); if (tg) { closeSheet(); lotSend(Object.assign(meta, { move: tg })); } }
+    } });
+  }
+  function lotSend(meta) {
+    G.mine[meta.code] = 1; camToast('저장 중…', 'info', 0);
+    return api('bcLotAttach', meta).then(r => {
+      camToast('');
+      if (r.box) { G.stock.push(r.box); sessAdd(meta.key); if (meta.move) sessAdd(lotK(r.box)); G.clast = r.box; }
+      beep(true); camToast('✓ ' + esc(r.message || '붙였습니다'), meta.move ? 'chg' : '', 3500);
+      if (r.moved > 0) load(true); else render(true);
+    }).catch(e => {
+      camToast(''); const m = errMsg(e);
+      if (/장부 잔량 .* 많습니다/.test(m)) return lotOver(meta, m.replace(/^[\s\S]*OVER\|/, ''));
+      delete G.mine[meta.code]; beep(false); if (m !== '__auth') ev('err', '⚠ ' + esc(m));
+    });
+  }
+  function lotOver(meta, msg) {
+    gs({ code: meta.code, html: () => '<div style="font-weight:800;font-size:16px;word-break:break-all">' + esc(meta.code) + ' — 장부보다 많아요</div><div class="wn" style="margin-top:6px">' + esc(msg) + '</div><div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn pri" style="flex:1 1 100%" type="button" data-ov="go">「장부보다 많음」으로 붙이기</button><button class="btn" style="flex:1" type="button" data-ov="pick">다른 오더 고르기</button><button class="btn" style="flex:1" id="shx" type="button">다시 찍기</button></div><div class="sm" style="margin-top:8px">재고는 지금 바로 바뀌지 않습니다. [다 찍었어요 → 재고 맞추기]에서 「재고 늘리기」를 체크해야 바뀝니다.</div>',
+      click: e => { const b = e.target.closest('[data-ov]'); if (!b) return; closeSheet(); if (b.dataset.ov === 'go') return lotSend(Object.assign(meta, { over: 1 })); delete G.mine[meta.code]; lotAskC(meta.code, { toks: meta.gn ? [meta.gn] : [], specs: meta.spec ? [meta.spec] : [], qty: meta.qty, hitL: [] }); } });
+  }
+  function cleanBody() {
+    const keys = sess().keys, L = keys.map(k => G.lots.find(l => l.key === k)).filter(Boolean), lx = G.clast, lxl = lx && G.lots.find(l => l.key === lotK(lx));
+    const HOW = { '자동': '제조 NO 자동', '같이': '같은 제조 NO (같이 씀)', '고름': '직접 고름', '이동': '규격 달라 재고 옮김', '장부초과': '장부보다 많음', '규격기록': '규격 다름 기록' };
+    return (lx ? '<div class="last' + (lx.how === '이동' ? ' mv' : '') + '"><div class="sm">방금 찍은 박스 · ' + esc(lx.code) + ' · <b>' + fmt(lx.qty) + '개</b> · ' + esc(HOW[lx.how] || lx.how || '') + '</div>' + (lxl ? '<div class="n">' + esc(lxl.name) + '</div><div class="s">' + esc(lxl.spec) + '</div><div class="c">' + esc(lxl.customer) + '</div>' : '') + '<div class="sm">' + esc(lx.order) + (lx.gn && lx.gn !== lx.order ? ' · 라벨 제조 NO ' + esc(lx.gn) : '') + (lxl ? ' · 박스 ' + fmt(boxed(lxl.key)) + ' / 잔량 ' + fmt(lxl.remain) : '') + '</div></div>' : '') +
+      G.ev.filter(e => Date.now() - e.at < 120000).map(e => '<div class="ev ' + e.k + '">' + e.m + '</div>').join('') +
+      '<div style="font-weight:800;margin:10px 0 2px">이번에 찍은 오더 ' + L.length + '개</div>' +
+      (L.length ? L.map(l => { const b = boxed(l.key), c = b > l.remain + 1e-9 ? '#dc2626' : Math.abs(b - l.remain) < 1e-9 ? '#16a34a' : '#f59e0b'; return '<div class="ln"><span class="no">' + no4(l.order) + '</span><span class="nm"><b>' + esc(l.name) + '</b>' + (/^AA/.test(l.order) ? ' <span class="tag aa">자동 번호</span>' : '') + '<br><span style="font-weight:600">' + esc(l.spec) + '</span> · <span class="cu">' + esc(l.customer) + '</span></span><span class="ct" style="width:auto;color:' + c + '">박스 ' + fmt(b) + ' / 잔량 ' + fmt(l.remain) + (b > l.remain + 1e-9 ? ' ▲' : Math.abs(b - l.remain) < 1e-9 ? ' ✓' : '') + '</span></div>'; }).join('') : '<div class="sm" style="padding:8px 0">창고 박스 라벨을 비추면 재고 오더에 바코드가 붙습니다.</div>');
+  }
+  // v156 바코드 없는 수량 (낱개 · 다른 박스에 섞임 · 라벨 없음) — 재고관리 앱과 같은 규칙
+  const NB = '바코드없음';
+  const nbOf = k => r6(G.stock.filter(x => x.how === NB && lotK(x) === k).reduce((s, x) => s + (Number(x.left) || 0), 0));
+  const bxOnly = k => r6(boxed(k) - nbOf(k));
+  const bN = k => { const n = nbOf(k); return fmt(bxOnly(k)) + (n > 0 ? ' + 바코드 없음 ' + fmt(n) : ''); };
+  function adjSel(l) {
+    const m = G.adj[l.key]; if (!m) return null; const bx = bxOnly(l.key);
+    if (m === 'nb') { const nb = r6(Math.max(0, Number(G.nb[l.key]) || 0)); if (!(nb > 0)) return null; return { key: l.key, to: r6(bx + nb), from: l.remain, nb: nb, bx: bx }; }
+    const to = boxed(l.key); return Math.abs(to - l.remain) < 1e-9 ? null : { key: l.key, to: to, from: l.remain, bx: bx };
+  }
+  function nbSum(l) {
+    const bx = bxOnly(l.key), nb = r6(Math.max(0, Number(G.nb[l.key]) || 0)), tot = r6(bx + nb), eq = Math.abs(tot - l.remain) < 1e-9;
+    return '박스 <b>' + fmt(bx) + '</b> + 바코드 없음 <b>' + fmt(nb) + '</b> = <b>' + fmt(tot) + '</b> · 장부 ' + fmt(l.remain) + ' → ' + (!(nb > 0) ? '<span style="color:#b91c1c">수량을 넣으세요</span>' : eq ? '<b style="color:#16a34a">✓ 재고 맞음 확인</b> (재고는 그대로)' : '<b style="color:#b45309">재고를 ' + fmt(l.remain) + ' → ' + fmt(tot) + '로 맞추기</b>');
+  }
+  function adjBtn() { const b = $('adjgo'); if (!b) return; const n = sess().keys.map(k => G.lots.find(l => l.key === k)).filter(Boolean).filter(l => adjSel(l)).length; b.disabled = !n; b.textContent = '체크한 ' + n + '개 재고 맞추기'; }
+  function endHtml() {
+    const me = C.user, today = new Date(); today.setHours(0, 0, 0, 0);
+    const L = sess().keys.map(k => G.lots.find(l => l.key === k)).filter(Boolean);
+    G.adj = G.adj || {}; G.nb = G.nb || {};
+    const rows = L.map(l => { const b = boxed(l.key), d = r6(b - l.remain), bx = bxOnly(l.key), nb0 = nbOf(l.key), oth = G.stock.filter(x => lotK(x) === l.key && x.how !== NB && x.by && x.by !== me && (x.at || 0) >= today.getTime()), on = Array.from(new Set(oth.map(x => x.by)));
+      if (!(l.key in G.adj)) G.adj[l.key] = d > 0 && !on.length ? 'box' : '';
+      if (!(l.key in G.nb)) G.nb[l.key] = d < 0 ? r6(l.remain - bx) : nb0;
+      const m = G.adj[l.key];
+      const o1 = d ? '<label class="sub"><input type="checkbox" data-adj="' + esc(l.key) + '"' + (m === 'box' ? ' checked' : '') + '> ' + (d < 0 ? '다 찍었어요 → 재고를 <b>' + fmt(l.remain) + ' → ' + fmt(b) + '</b>로 맞추기 (' + fmt(d) + ')' : '재고를 <b>' + fmt(l.remain) + ' → ' + fmt(b) + '</b>으로 늘리기 (+' + fmt(d) + ')') + '</label>' : '';
+      const o2 = d < 0 || nb0 > 0 && d ? '<div class="nbo' + (m === 'nb' ? ' on' : '') + '"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-adjnb="' + esc(l.key) + '"' + (m === 'nb' ? ' checked' : '') + ' style="width:18px;height:18px"> <span><b>바코드 없는 수량</b> 있음 <span class="sm">(낱개 · 다른 박스에 섞임 · 라벨 없음)</span></span></label>' +
+        (m === 'nb' ? '<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span class="step"><button type="button" data-nbq="-1" data-k="' + esc(l.key) + '">−</button><input type="number" inputmode="decimal" min="0" data-nbv="' + esc(l.key) + '" value="' + esc(G.nb[l.key]) + '"><button type="button" data-nbq="1" data-k="' + esc(l.key) + '">＋</button></span><span>개</span></div><div class="sm" style="margin-top:6px;color:#111" data-nbs="' + esc(l.key) + '">' + nbSum(l) + '</div>' : '') + '</div>' : '';
+      return '<div class="bccf ' + (!d ? 'ok' : d < 0 ? 'part' : 'q') + '"><b style="color:' + (!d ? '#111' : d < 0 ? '#92400e' : '#b91c1c') + '">' + (!d ? '✓' : d < 0 ? '🟡' : '▲') + ' ' + esc(l.order) + '</b> ' + esc(l.name) + ' <span class="sm">' + esc(l.spec) + '</span> <span class="cu">' + esc(l.customer) + '</span><div class="sm">장부 ' + fmt(l.remain) + ' · 박스 ' + bN(l.key) + (!d ? ' — 다 맞음' : d > 0 ? ' (장부보다 많음)' : '') + '</div>' +
+        (on.length ? '<div class="ev warn" style="margin-top:6px">⚠ ' + on.map(esc).join(', ') + ' 님도 오늘 이 오더 박스를 찍었어요 (' + oth.length + '개). 다른 구역에 더 있을 수 있어요.</div>' : '') + o1 + o2 + '</div>'; }).join('');
+    const n = L.filter(l => adjSel(l)).length;
+    return top('🗂 재고 맞추기', '', true) + '<div class="body" style="background:#f8fafc"><div class="sm" style="margin-bottom:8px">이번에 찍은 오더만 보여줍니다. <b>박스를 다 찾은 오더만</b> 체크하세요. 박스로 못 찍는 물건(낱개 · 다른 박스에 섞임 · 라벨 없음)이 있으면 <b>바코드 없는 수량</b>에 넣으세요. 체크하지 않은 오더는 「진행 중」으로 남습니다.</div>' + (rows || '<div class="card">이번에 찍은 오더가 없습니다.</div>') + '</div>' +
+      '<div class="ft"><button class="btn" type="button" id="adjx">나중에 (그대로 두기)</button><button class="btn pri" style="flex:1.6" type="button" id="adjgo"' + (n ? '' : ' disabled') + '>체크한 ' + n + '개 재고 맞추기</button></div>';
+  }
+  function statHtml() {
+    const L = cleanLots(), g = { ok: [], part: [], none: [] }; L.forEach(l => g[lotState(l)].push(l));
+    const tot = r6(L.reduce((s, l) => s + l.remain, 0)), bx = r6(L.reduce((s, l) => s + Math.min(l.remain, boxed(l.key)), 0));
+    const row = l => { const b = boxed(l.key), st = lotState(l); return '<div class="ln"><span class="no">' + no4(l.order) + '</span><span class="nm"><b>' + esc(l.name) + '</b>' + (/^AA/.test(l.order) ? ' <span class="tag aa">자동 번호</span>' : '') + '<br><span style="font-weight:600">' + esc(l.spec) + '</span> · <span class="cu">' + esc(l.customer) + '</span></span><span class="ct" style="width:auto;color:' + (st === 'ok' ? '#16a34a' : st === 'part' ? '#f59e0b' : '#94a3b8') + '">' + (nbOf(l.key) > 0 ? '박스 ' + bN(l.key) + ' = ' : '') + fmt(b) + ' / ' + fmt(l.remain) + '</span></div>'; };
+    g.none.sort((a, b) => String(a.inDate || '').localeCompare(String(b.inDate || '')));
+    return top('🗂 정리 현황', '', true) + '<div class="body"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><span class="pill ok">✅ 다 맞음 ' + g.ok.length + '</span><span class="pill part">🟡 진행 중 ' + g.part.length + '</span><span class="pill none">⚪ 안 함 ' + g.none.length + '</span></div><div class="sm" style="margin-bottom:6px">정리 대상 재고 오더 ' + L.length + '개 · 박스 연결 <b>' + fmt(bx) + ' / ' + fmt(tot) + '개</b></div>' +
+      (g.part.length ? '<div style="font-weight:800;margin-top:8px">🟡 진행 중</div>' + g.part.map(row).join('') : '') + (g.none.length ? '<div style="font-weight:800;margin-top:10px">⚪ 아직 안 함 <span class="sm">(오래된 입고부터)</span></div>' + g.none.slice(0, 60).map(row).join('') : '') + (g.ok.length ? '<div style="font-weight:800;margin-top:10px">✅ 다 맞음</div>' + g.ok.slice(0, 30).map(row).join('') : '') +
+      '</div><div class="ft"><button class="btn" type="button" id="statback">◀ 정리 찍기로</button></div>';
+  }
+  /* ---------- 화면 ---------- */
+  const top = (title, sub, close) => '<div class="top">' + title + (sub ? ' <span class="sub">' + sub + '</span>' : '') + (C.user ? '<button class="u" type="button" id="who">👤 ' + esc(C.user) + '</button>' : '') + (close ? '<button class="x" type="button" id="back">×</button>' : '') + '</div>';
+  function show(v, msg) { if (['scan', 'out', 'find', 'clean'].indexOf(v) < 0) camStop(); G.view = v; G.msg = msg || ''; G.ev = []; render(); }
+  function render(soft) {
+    const v = G.view, A = $('app');
+    if (v === 'login') {
+      A.innerHTML = top('📷 바코드 찍기') + '<div class="body" style="padding:24px 22px"><div style="font-size:20px;font-weight:800;margin:6px 0">재고관리 바코드</div>' +
+        (C.app ? '' : '<div class="ev warn" style="margin-bottom:12px">재고관리 앱의 <b>[📷 바코드]</b> 버튼으로 이 페이지를 여세요. 그러면 앱 주소와 로그인이 자동으로 넘어옵니다.</div>') +
+        (G.msg ? '<div class="ev err" style="margin-bottom:12px">' + esc(G.msg) + '</div>' : '') +
+        '<label class="sm">이름</label><input class="in" id="ln" autocomplete="username" value="' + esc(C.user) + '"><label class="sm">비밀번호</label><input class="in" id="lp" type="password" autocomplete="current-password" autocapitalize="off">' +
+        '<button class="btn pri" style="width:100%" type="button" id="lgo"' + (C.app ? '' : ' disabled') + '>로그인</button>' +
+        '<div class="sm" style="margin-top:18px;line-height:1.6">🔒 이 페이지에는 회사 정보가 저장되어 있지 않습니다. 재고·고객·단가는 로그인한 뒤에만 재고관리 앱에서 받아 옵니다.<br>처음 로그인이거나 재발급받았다면 재고관리 앱에서 먼저 본인 비밀번호를 정하세요.</div></div>';
+      return;
+    }
+    if (v === 'menu') {
+      const B = batches();
+      A.innerHTML = top('📷 바코드 찍기') + '<div class="body" style="padding:16px">' +
+        '<button class="mi" type="button" data-go="in"><span class="ic">📦</span><div style="flex:1"><b style="font-size:16px">입고 바코드 찍기</b><div class="sm">' + (B.length ? '입고 대기 ' + B.length + '묶음 · 실시간 카메라로 연속 찍기' : '입고 대기 묶음이 없습니다') + '</div></div><span>›</span></button>' +
+        (B.length ? '<div class="card" style="margin:-4px 0 12px 12px;background:#f8fafc">' + B.map(t => { const tot = r6(t.lines.reduce((s, l) => s + l.qty, 0)), g = r6(t.lines.reduce((s, l) => s + got(t, l), 0)); return '<button class="cand" type="button" data-batch="' + esc(t.id) + '" style="margin-top:4px;padding:8px 10px"><div style="flex:1"><b style="color:#92400e">입고 대기</b> ' + esc(ts(t.at)) + ' ' + esc(t.by) + '<div class="sm">' + t.lines.length + '줄 · 찍음 ' + fmt(g) + '/' + fmt(tot) + '개</div></div><span>›</span></button>'; }).join('') + '</div>' : '') +
+        '<button class="mi" type="button" data-go="clean" style="border:2px solid #7c3aed;background:#faf5ff"><span class="ic">🗂</span><div style="flex:1"><b style="font-size:16px">예전 재고 정리</b><div class="sm">이미 입고된 박스에 바코드 붙이기 · 재고 맞추기</div><div style="margin-top:6px">' + (() => { const g = { ok: 0, part: 0, none: 0 }; cleanLots().forEach(l => g[lotState(l)]++); return '<span class="pill ok">✅ ' + g.ok + '</span> <span class="pill part">🟡 ' + g.part + '</span> <span class="pill none">⚪ ' + g.none + '</span>'; })() + '</div></div><span>›</span></button>' +
+        '<button class="mi" type="button" data-go="out"><span class="ic">🚚</span><div style="flex:1"><b style="font-size:16px">바코드로 출고</b><div class="sm">찍은 박스 → 재고관리 앱 장바구니로</div></div><span>›</span></button>' +
+        '<button class="mi" type="button" data-go="find"><span class="ic">🔍</span><div style="flex:1"><b style="font-size:16px">박스 조회 · 예전 재고에 붙이기</b><div class="sm">찍으면 품목 · 오더번호 · 남은 수량</div></div><span>›</span></button>' +
+        '<div class="sm" style="margin-top:14px;line-height:1.6">입고 확인 · 엑셀과 다른 점 · 출고 등록은 재고관리 앱에서 합니다. 이 창을 닫으면 재고관리 앱으로 돌아갑니다.</div></div>';
+      return;
+    }
+    if (v === 'scan') {
+      const t = batch(G.b);
+      if (!t) { camStop(); A.innerHTML = top('📦 입고 찍기', '', true) + '<div class="body"><div class="card">입고 대기 묶음을 찾을 수 없습니다. 입고 확인이 끝났거나 삭제되었을 수 있습니다.</div></div>'; return; }
+      const tot = r6(t.lines.reduce((s, l) => s + l.qty, 0)), g = r6(t.lines.reduce((s, l) => s + got(t, l), 0));
+      const bx = t.boxes.slice().sort((a, b) => (b.at || 0) - (a.at || 0)), lx = bx[0], ll = lx && lx.li != null ? t.lines.find(y => y.li === lx.li) : null;
+      const how = { '규격변경': '<b style="color:#6d28d9">규격 변경</b>', '규격자동': '<b style="color:#6d28d9">규격 변경 · 자동</b>', '규격기록': '규격 변경 기록', '자동': '<b style="color:#166534">제조 NO 자동</b>', '비슷': '비슷하게 읽음', '규격': '규격으로 고름', '고름': '직접 고름', '옮김': '옮김', '없음': '엑셀에 없는 박스' };
+      const body = (lx ? '<div class="last' + (ll ? (lx.spec && specN(lx.spec) !== specN(ll.spec) ? ' mv' : '') : ' x') + '"><div class="sm">방금 찍은 박스 · ' + esc(lx.code) + ' · <b>' + fmt(lx.qty) + '개</b> · ' + (how[lx.how] || esc(lx.how || '')) + (lx._p ? ' · 저장 중…' : '') + '</div>' +
+          (ll ? '<div class="n">' + esc(ll.name || ll.code) + '</div><div class="s">' + (lx.spec && specN(lx.spec) !== specN(ll.spec) ? specDiff(ll.spec, lx.spec) + ' <span class="sm">(엑셀 ' + esc(ll.spec) + ')</span>' : esc(ll.spec)) + '</div><div class="c">' + esc(lx.tgt && lx.tgt.customer || ll.customer) + (lx.tgt && lx.tgt.code ? ' · <span style="color:#6d28d9">' + esc(lx.tgt.code) + (lx.tgt.isNew ? ' (새 품목)' : '') + '로 입고</span>' : lx.how === '규격기록' ? ' · <span style="color:#6d28d9">원래 품목 (규격 변경 기록)</span>' : '') + '</div><div class="sm">' + esc(ll.order) + '</div>' : '<div class="n" style="color:#b91c1c">？ 엑셀에 없는 박스</div>' + (lx.spec ? '<div class="s">라벨 규격 ' + esc(lx.spec) + '</div>' : '')) + '</div>' : '') +
+        G.ev.filter(e => Date.now() - e.at < 120000).map(e => '<div class="ev ' + e.k + '">' + e.m + '</div>').join('') +
+        '<div style="display:flex;align-items:center;margin-top:8px"><b>' + fmt(g) + ' / ' + fmt(tot) + '개 · 박스 ' + t.boxes.filter(x => x.li != null).length + '</b><span class="sm" style="margin-left:auto">다른 사람이 찍은 것도 15초마다 반영</span></div>' +
+        t.lines.map(l => { const q = got(t, l), c = q >= l.qty ? '#16a34a' : q > 0 ? '#f59e0b' : '#94a3b8'; return '<div class="ln"><span class="no">' + no4(l.order) + '</span><span class="nm"><b>' + esc(l.name || l.code) + '</b><br><span style="font-weight:600">' + esc(l.spec) + '</span> · <span class="cu">' + esc(l.customer) + '</span>' + splitTxt(t, l) + '</span><span class="pb"><i style="width:' + Math.min(100, l.qty ? q / l.qty * 100 : 0) + '%;background:' + c + '"></i></span><span class="ct" style="color:' + c + '">' + fmt(q) + '/' + fmt(l.qty) + '</span></div>'; }).join('') +
+        '<div style="font-weight:700;margin:12px 0 2px">찍은 박스 ' + bx.length + '개</div>' +
+        bx.map(x => { const l = x.li != null ? t.lines.find(y => y.li === x.li) : null;
+          return '<div class="row' + (x._new ? ' new' : '') + (x._p ? ' pend' : '') + '"><div style="flex:1;min-width:0"><span class="pd">' + esc(x.code) + '</span><div class="sm">' + (l ? '→ ' + esc(l.order) + ' · <b style="color:#111">' + esc(l.name || l.code) + '</b> · ' + esc(l.spec) + ' · <span class="cu">' + esc(l.customer) + '</span>' : '<span style="color:#dc2626">？ 엑셀에 없는 박스</span>') + (x.by && x.by !== C.user ? ' · ' + esc(x.by) : '') + '</div></div>' +
+            '<input type="number" inputmode="decimal" min="0" value="' + esc(x.qty) + '" data-bq="' + esc(x.code) + '"' + (x._p ? ' disabled' : '') + '><span>개</span><button class="xb" type="button" data-bm="' + esc(x.code) + '">⋯</button></div>'; }).join('');
+      if (soft && $('sbody')) { $('sbody').innerHTML = body; return; }
+      A.innerHTML = top('📦 입고 찍기', esc(ts(t.at)) + ' ' + esc(t.by) + ' 묶음', true) + camHtml() +
+        '<div class="body" style="flex:none;padding-bottom:0"><div class="kb"><input id="kb" autocomplete="off" autocapitalize="characters" placeholder="바코드가 안 읽히면 PD 번호 입력 후 Enter"><button class="btn sm" type="button" id="kbgo">입력</button></div></div>' +
+        '<div class="body" id="sbody" style="padding-top:0">' + body + '</div>' +
+        '<div class="ft"><button class="btn" type="button" id="back2">◀ 메뉴</button><button class="btn pri" style="flex:1.8" type="button" id="done">다 찍었어요 (앱에서 입고 확인)</button></div>';
+      camStart(); ocr().catch(() => {});
+      return;
+    }
+    if (v === 'out') {
+      const L = G.out, tot = r6(L.reduce((t, y) => t + (Number(y.qty) || 0), 0)), lx = L[L.length - 1];
+      const body = (lx ? '<div class="last"><div class="sm">방금 찍은 박스 · ' + esc(lx.code) + ' · 박스 남은 <b>' + fmt(lx.left) + '개</b></div><div class="n">' + esc(lx.name) + '</div><div class="s">' + esc(lx.spec) + '</div><div class="c">' + esc(lx.customer) + '</div><div class="sm">' + esc(lx.order) + '</div></div>' : '') +
+        G.ev.filter(e => Date.now() - e.at < 120000).map(e => '<div class="ev ' + e.k + '">' + e.m + '</div>').join('') +
+        '<div style="font-weight:800;margin:8px 0 2px">찍은 박스 ' + L.length + '개 · 출고 ' + fmt(tot) + '개</div>' +
+        (L.length ? L.slice().reverse().map(y => '<div class="row' + (y._new ? ' new' : '') + '"><div style="flex:1;min-width:0"><span class="pd">' + esc(y.code) + '</span><div class="sm"><b style="color:#111">' + esc(y.name) + '</b> · ' + esc(y.spec) + ' · <span class="cu">' + esc(y.customer) + '</span><br>' + esc(y.order) + ' · 박스 남은 ' + fmt(y.left) + (y.qty < y.left ? ' · <b style="color:#92400e">' + fmt(y.qty) + '개만 → ' + fmt(r6(y.left - y.qty)) + '개 남음</b>' : '') + '</div></div>' +
+          '<input type="number" inputmode="decimal" min="0" value="' + esc(y.qty) + '" data-oq="' + esc(y.code) + '"' + (y.qty < y.left ? ' style="border-color:#f59e0b"' : '') + '><span>개</span><button class="xb" type="button" data-ox="' + esc(y.code) + '">×</button></div>').join('')
+          : '<div class="sm" style="padding:8px 0">박스 라벨을 비추면 여기에 담깁니다. 일부만 출고하면 수량을 줄이세요.</div>');
+      if (soft && $('obody')) { $('obody').innerHTML = body; $('opush').textContent = '🛒 앱 장바구니로 보내기 (' + L.length + '박스 · ' + fmt(tot) + '개)'; $('opush').disabled = !L.length; return; }
+      A.innerHTML = top('🚚 바코드로 출고', '', true) + camHtml() +
+        '<div class="body" style="flex:none;padding-bottom:0"><div class="kb"><input id="kb" autocomplete="off" autocapitalize="characters" placeholder="바코드가 안 읽히면 PD 번호 입력 후 Enter"><button class="btn sm" type="button" id="kbgo">입력</button></div></div>' +
+        '<div class="body" id="obody" style="padding-top:0">' + body + '</div>' +
+        '<div class="ft"><button class="btn" type="button" id="back2">◀ 메뉴</button><button class="btn pri" style="flex:2.2" type="button" id="opush"' + (L.length ? '' : ' disabled') + '>🛒 앱 장바구니로 보내기 (' + L.length + '박스 · ' + fmt(tot) + '개)</button></div>';
+      camStart();
+      return;
+    }
+    if (v === 'clean') {
+      if (soft && $('cbody')) { $('cbody').innerHTML = cleanBody(); return; }
+      A.innerHTML = top('🗂 예전 재고 정리', '', true) + camHtml() + '<div class="body" style="flex:none;padding-bottom:0"><div class="kb"><input id="kb" autocomplete="off" autocapitalize="characters" placeholder="바코드가 안 읽히면 PD 번호 입력 후 Enter"><button class="btn sm" type="button" id="kbgo">입력</button></div></div>' +
+        '<div class="body" id="cbody" style="padding-top:0">' + cleanBody() + '</div><div class="ft"><button class="btn" type="button" id="cstat">정리 현황</button><button class="btn pri" style="flex:2" type="button" id="cend">다 찍었어요 → 재고 맞추기</button></div>';
+      camStart(); ocr().catch(() => {}); return;
+    }
+    if (v === 'cleanEnd') { if (soft) return; A.innerHTML = endHtml(); return; }
+    if (v === 'cleanStat') { A.innerHTML = statHtml(); return; }
+    if (v === 'find') {
+      const f = G.find;
+      const res = !f ? '<div class="sm" style="padding:8px 0">박스 라벨을 비추세요.</div>' : f.wait ? '<div class="sm" style="padding:8px 0">' + esc(f.code) + ' 찾는 중…</div>'
+        : f.none ? '<div class="card" style="background:#fffbeb;border-color:#fcd9a0"><div style="color:#92400e">？ <b>' + esc(f.code) + '</b> — 등록되지 않은 바코드입니다.</div><button class="btn pri sm" style="margin-top:8px" type="button" data-lotask="' + esc(f.code) + '">📦 예전 재고에 붙이기</button></div>'
+        : (() => { const x = f.box, l = f.line, lot = lotOf(x.order + '|' + x.item + '|' + x.customer);
+          return '<div class="card"><div style="font:16px ui-monospace,Menlo,monospace;font-weight:800">' + esc(x.code) + '</div><div style="margin-top:6px;font-size:16px"><b>' + esc((lot && lot.name) || (l && l.name) || x.item || '엑셀에 없는 박스') + '</b></div>' +
+            '<div style="font-weight:700">' + esc((lot && lot.spec) || (l && l.spec) || x.spec || '') + ' · <span class="cu" style="font-size:14px">' + esc(x.customer || '') + '</span></div>' +
+            '<div class="sm" style="margin-top:4px">오더번호 <b>' + esc(x.order || '-') + '</b> · 박스 수량 <b>' + fmt(x.qty) + '</b>' + (x.st === '재고' || x.st === '출고' ? ' · 남은 <b>' + fmt(x.left) + '</b>' : '') + (x.outAt ? ' · 마지막 출고 ' + esc(ts(x.outAt)) : '') + '</div>' +
+            '<div style="margin-top:6px"><span class="pill ' + (x.st === '재고' ? 'ok' : x.st === '매칭' ? 'part' : 'none') + '">' + esc({ '매칭': '입고 대기 중 (찍음)', '없음': '엑셀에 없는 박스', '재고': '입고됨 · 재고', '미입고': '입고 안 함', '출고': '출고 끝' }[x.st] || x.st) + '</span>' + (x.inDate ? ' <span class="sm">입고일 ' + esc(x.inDate) + '</span>' : '') + '</div></div>'; })();
+      if (soft && $('fres')) { $('fres').innerHTML = res + G.ev.filter(e => Date.now() - e.at < 120000).map(e => '<div class="ev ' + e.k + '">' + e.m + '</div>').join(''); return; }
+      A.innerHTML = top('🔍 박스 조회', '', true) + camHtml() + '<div class="body"><div class="kb"><input id="kb" autocomplete="off" autocapitalize="characters" placeholder="PD 번호 입력 후 Enter"><button class="btn sm" type="button" id="kbgo">입력</button></div><div id="fres">' + res + '</div></div>';
+      camStart();
+    }
+  }
+  $('app').addEventListener('click', e => {
+    const T = e.target;
+    if (T.closest('#lgo')) return login();
+    if (T.closest('#who')) { if (confirm('로그아웃할까요?')) logout(''); return; }
+    if (T.closest('#back') && (G.view === 'cleanEnd' || G.view === 'cleanStat')) { G.view = 'clean'; render(); return; }
+    if (T.closest('#back') || T.closest('#back2')) { if (G.view === 'out' && G.out.length && !confirm('앱으로 보내지 않은 박스 ' + G.out.length + '개가 있습니다. 메뉴로 갈까요? (목록은 그대로 남습니다)')) return; show('menu'); load(true); return; }
+    const go = T.closest('[data-go]');
+    if (go) { const g = go.dataset.go; if (g === 'in') { const B = batches(); if (B.length === 1) { G.b = B[0].id; show('scan'); } else if (!B.length) toast('입고 대기 묶음이 없습니다. PC에서 엑셀을 붙여 넣고 [입고 대기로 보내기]를 누르세요.', true); else toast('아래 목록에서 묶음을 고르세요.'); return; } if (g === 'find') G.find = null; show(g); return; }
+    const bt = T.closest('[data-batch]'); if (bt) { G.b = bt.dataset.batch; show('scan'); return; }
+    if (T.closest('#kbgo')) return kb();
+    const nq = T.closest('[data-nbq]'); if (nq && G.view === 'cleanEnd') { const k = nq.dataset.k; G.nb[k] = Math.max(0, r6((Number(G.nb[k]) || 0) + Number(nq.dataset.nbq))); $('app').innerHTML = endHtml(); return; }
+    if (T.closest('#cend')) { G.adj = {}; G.nb = {}; camStop(); G.view = 'cleanEnd'; render(); return; }
+    if (T.closest('#cstat')) { camStop(); G.view = 'cleanStat'; render(); return; }
+    if (T.closest('#statback') || T.closest('#adjx')) { G.view = 'clean'; render(); return; }
+    if (T.closest('#adjgo')) {
+      const L = sess().keys.map(k => G.lots.find(l => l.key === k)).filter(Boolean).map(adjSel).filter(Boolean);
+      if (!L.length || !confirm(L.map(x => x.key.split('|')[0] + ' ' + (x.nb ? '박스 ' + fmt(x.bx) + ' + 바코드 없음 ' + fmt(x.nb) + ' · ' : '') + (Math.abs(x.to - x.from) < 1e-9 ? '재고 맞음 확인 (' + fmt(x.to) + ')' : fmt(x.from) + ' → ' + fmt(x.to))).join('\n') + '\n\n재고를 맞출까요? (재고 실사 기록으로 남습니다)')) return;
+      const done = sess().keys.filter(k => { const l = G.lots.find(x => x.key === k); return l && Math.abs(boxed(k) - l.remain) < 1e-9; }).concat(L.map(x => x.key));
+      busy(true); api('bcAdjust', { lots: L.map(x => x.nb ? { key: x.key, to: x.to, nb: x.nb } : { key: x.key, to: x.to }) }).then(r => { busy(false); sessDel(done); toast(r.message || '재고를 맞췄습니다.'); G.view = 'clean'; load(); render(); }).catch(x => { busy(false); fail(x); });
+      return;
+    }
+    if (T.closest('#torch')) { const tr = CAM.st && CAM.st.getVideoTracks()[0]; if (!tr) return; CAM.torch = !CAM.torch; tr.applyConstraints({ advanced: [{ torch: CAM.torch }] }).catch(() => toast('이 기기는 조명을 켤 수 없습니다.', true)); return; }
+    const bm = T.closest('[data-bm]'); if (bm) { const x = G.boxes.find(y => y.code === bm.dataset.bm); if (x && !x._p) ask(x.code, null, true); return; }
+    const ox = T.closest('[data-ox]'); if (ox) { G.out = G.out.filter(y => y.code !== ox.dataset.ox); render(true); return; }
+    const la = T.closest('[data-lotask]'); if (la) return lotAsk(la.dataset.lotask);
+    if (T.closest('#done')) { toast('이 창을 닫고 재고관리 앱 [입고내역]에서 [입고 확인]을 누르세요.'); return; }
+    if (T.closest('#opush')) {
+      if (!G.out.length) return; busy(true);
+      api('bcOutPush', { items: G.out.map(y => ({ code: y.code, key: y.key, qty: y.qty })) }).then(r => { busy(false); G.out.forEach(y => { G.sent[y.code] = 1; }); G.out = []; render(); toast(r.message || '보냈습니다.'); beep(true); }).catch(x => { busy(false); fail(x); });
+    }
+  });
+  $('app').addEventListener('input', e => { const v = e.target.closest('[data-nbv]'); if (!v) return; const k = v.dataset.nbv, l = G.lots.find(x => x.key === k); G.nb[k] = Math.max(0, Number(v.value) || 0);
+    const sm = Array.from(document.querySelectorAll('[data-nbs]')).find(x => x.dataset.nbs === k); if (sm && l) sm.innerHTML = nbSum(l); adjBtn(); });
+  $('app').addEventListener('change', e => {
+    const aj = e.target.closest('[data-adj]'); if (aj) { G.adj[aj.dataset.adj] = aj.checked ? 'box' : ''; $('app').innerHTML = endHtml(); return; }
+    const an = e.target.closest('[data-adjnb]'); if (an) { G.adj[an.dataset.adjnb] = an.checked ? 'nb' : ''; $('app').innerHTML = endHtml(); return; }
+    if (e.target.id === 'photos') { const fs = Array.from(e.target.files || []); e.target.value = ''; photos(fs); return; }
+    const q = e.target.closest('[data-bq]');
+    if (q) { const v = r6(Number(q.value)), x = G.boxes.find(y => y.code === q.dataset.bq); if (!x) return; if (!(v > 0)) { q.value = x.qty; toast('박스 수량을 확인하세요. 빼려면 [⋯]을 누르세요.', true); return; } if (v !== x.qty) boxEdit(x.code, 'qty', { qty: v }); return; }
+    const oq = e.target.closest('[data-oq]');
+    if (oq) { const y = G.out.find(z => z.code === oq.dataset.oq); if (!y) return; let v = r6(Number(oq.value) || 0); const l = lotOf(y.key), others = r6(G.out.filter(z => z.key === y.key && z !== y).reduce((t, z) => t + z.qty, 0));
+      if (!(v > 0)) { toast('출고 수량을 확인하세요. 빼려면 [×]를 누르세요.', true); v = y.qty; }
+      if (v > y.left) { toast('박스에 남은 수량(' + fmt(y.left) + ')보다 많이 출고할 수 없습니다.', true); v = y.left; }
+      if (l && v > r6(l.remain - others)) { v = r6(l.remain - others); toast('오더 잔량을 넘을 수 없습니다.', true); }
+      y.qty = v; render(true); }
+  });
+  $('app').addEventListener('keydown', e => { if (e.target.id === 'kb' && e.key === 'Enter') { e.preventDefault(); kb(); } if ((e.target.id === 'lp' || e.target.id === 'ln') && e.key === 'Enter') login(); });
+  function kb() { const i = $('kb'); if (!i) return; const c = norm(i.value); i.value = ''; if (!c) return; if (c.length < 4) { toast('바코드를 확인하세요.', true); return; } onCode(c, 'kb'); }
+  function login() {
+    const n = $('ln').value.trim(), p = $('lp').value.trim(); if (!n || !p) { toast('이름과 비밀번호를 입력하세요.', true); return; }
+    busy(true);
+    const net = Promise.race([fetch('https://api.country.is/', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null), new Promise(r => setTimeout(() => r(null), 3000))]);   // 로그인 기록 IP·국가
+    net.then(j => api('authLogin', { name: n, pin: p, ip: (j && j.ip) || '', cc: (j && j.country) || '', dev: '바코드 찍기 · ' + (/Android/i.test(navigator.userAgent) ? 'Android' : /iPhone|iPad/i.test(navigator.userAgent) ? 'iPhone' : 'PC') })).then(a => {
+      busy(false);
+      if (a.tmp) { show('login', '임시 비밀번호(0000)로는 여기서 시작할 수 없습니다. 재고관리 앱에서 먼저 본인 비밀번호를 정하세요.'); return; }
+      C.tk = a.tk; C.user = a.user; C.exp = a.exp || 0; ls.set('sc_tk', C.tk); ls.set('sc_user', C.user); ls.set('sc_exp', String(C.exp));
+      show('menu'); load();
+    }).catch(e => { busy(false); if (errMsg(e) !== '__auth') { show('login', errMsg(e)); } });
+  }
+  // 다른 사람이 찍은 것 반영 (입고 찍기 중 · 15초마다)
+  setInterval(() => { if (G.view === 'scan' && document.visibilityState === 'visible' && Date.now() - G.at > 15000 && !G.boxes.some(x => x._p) && !$('sh').classList.contains('on')) load(true); }, 3000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (CAM.st) { camStop(); CAM.resume = true; } } else if (CAM.resume) { CAM.resume = false; if (['scan', 'out', 'find', 'clean'].indexOf(G.view) >= 0) { const box = $('cam'); if (box) { box.querySelectorAll('video,.g,.r').forEach(n => n.remove()); const o = $('camoff'); if (o) { o.hidden = false; o.textContent = '카메라를 켜는 중…'; } } camStart(); } } });
+  // 시험용 (자동 테스트에서만 씀)
+  window.__sc = { G: G, C: C, CAM: CAM, cleanDecide: cleanDecide, decide: decide, onCode: onCode, parse: parse, show: show, load: load };
+
+  /* ---------- 시작 ---------- */
+  if (!C.app || !loggedIn()) { show('login', C.app && C.tk ? '로그인이 끝났습니다 (자정). 다시 로그인하세요.' : ''); }
+  else {
+    show('menu');
+    load().then(() => {
+      if (start.v === 'scan') { const B = batches(); const t = (start.b && batch(start.b)) || (B.length === 1 ? B[0] : null); if (t) { G.b = t.id; show('scan'); } }
+      else if (start.v === 'out' || start.v === 'find' || start.v === 'clean') show(start.v);
+    });
+  }
+})();
+</script>
+</body>
+</html>

@@ -267,8 +267,28 @@ button,input{font-family:inherit}
     if (sx < 0) { sw += sx; sx = 0; } if (sy < 0) { sh += sy; sy = 0; } sw = Math.min(vw - sx, sw); sh = Math.min(vh - sy, sh);
     if (!(sw > 10 && sh > 10)) return null;
     const z = Math.min(1, (maxW || 99999) / sw), cv = document.createElement('canvas'); cv.width = Math.round(sw * z); cv.height = Math.round(sh * z);
-    const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height); return cv;
+    const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height); cv._m = { sx: sx, sy: sy, z: z }; return cv;
   }
+  // 바코드 막대의 위아래 끝 찾기: 막대가 있는 줄은 좌우로 흑백이 자주 바뀜 → 그 줄들이 이어진 범위
+  function barExt(cv, b) {
+    try {
+      const W = cv.width, H = cv.height, x0 = Math.max(0, Math.round(b.cx - b.w * 0.42)), x1 = Math.min(W - 1, Math.round(b.cx + b.w * 0.42)), n = 160, st = (x1 - x0) / n; if (!(st > 0.5)) return null;
+      const d = cv.getContext('2d').getImageData(0, 0, W, H).data;
+      const tr = y => { const L = []; for (let i = 0; i <= n; i++) { const k = (y * W + Math.round(x0 + i * st)) * 4; L.push(d[k] * 0.3 + d[k + 1] * 0.59 + d[k + 2] * 0.11); }
+        const mx = Math.max.apply(null, L), mn = Math.min.apply(null, L); if (mx - mn < 40) return 0; const th = (mx + mn) / 2; let c = 0; for (let i = 1; i <= n; i++) if ((L[i] > th) !== (L[i - 1] > th)) c++; return c; };
+      const y0 = Math.max(0, Math.min(H - 1, Math.round(b.cy))), t0 = tr(y0); if (t0 < 20) return null;
+      let top = y0, bot = y0; while (top > 0 && tr(top - 1) >= t0 * 0.5) top--; while (bot < H - 1 && tr(bot + 1) >= t0 * 0.5) bot++;
+      return bot - top >= 4 ? { cy: (top + bot) / 2, h: bot - top + 1 } : null;
+    } catch (e) { return null; }
+  }
+  // 영상 좌표 그대로 자르기 (바코드 기준 글자 칸)
+  function vcrop(x0, y0, x1, y1, maxW, zMax, ys) {
+    const v = CAM.vid; if (!v || !v.videoWidth) return null;
+    const sx = Math.max(0, x0), sy = Math.max(0, y0), sw = Math.min(v.videoWidth, x1) - sx, sh = Math.min(v.videoHeight, y1) - sy; if (!(sw > 10 && sh > 10)) return null;
+    const z = Math.min(zMax || 2, (maxW || 1200) / sw), cv = document.createElement('canvas'); cv.width = Math.round(sw * z); cv.height = Math.round(sh * z * (ys || 1));   // ys: 비스듬해서 눌린 글자를 세로로 펴기
+    cv.getContext('2d').drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height); return cv;
+  }
+  const WHOLE = [-0.03, -0.06, 1.03, 1.05];   // v159 네모 전체 (비스듬히 찍어 바코드가 위로 올라와도 찾게 · 아래 띠와 번갈아)
   const BAND = [-0.03, 0.6, 1.03, 1.05];   // 바코드 띠 (라벨 실측: 바코드 = 네모 세로 81~100%)
   function frame(full) {
     const v = CAM.vid; if (!v || !v.videoWidth) return null;
@@ -289,11 +309,15 @@ button,input{font-family:inherit}
     CAM.n = (CAM.n || 0) + 1;
     (CAM.nat && (CAM.n % 3 === 0 || !CAM.dec) ? Promise.resolve(CAM.nat) : decoder()).then(d => { // v159: 네모 아래쪽 바코드 띠만, 원래 해상도로 → 인식기에게는 바코드가 사진을 꽉 채움 (가까이 댄 것과 같음)
         who = d.kind;
-        const src = region(BAND[0], BAND[1], BAND[2], BAND[3], d.kind === 'native' ? 1600 : 1000); if (!src) return [];
+        const A = CAM.n % 2 ? BAND : WHOLE;
+        const src = region(A[0], A[1], A[2], A[3], d.kind === 'native' ? 1600 : (A === BAND ? 1000 : 1100)); if (!src) return [];
         t0 = performance.now();
         // 좌우 가장자리(5%)에 가운데가 있는 바코드 = 옆 박스 라벨이 살짝 걸친 것 → 무시
-        return d.readPos(src, CAM.n % 8 === 1).then(a => { tmBc(performance.now() - t0, who); const yMax = src.height * (1.0 - BAND[1]) / (BAND[3] - BAND[1]);   // 가운데가 네모 아래 선보다 밑 = 아래 박스 라벨
-          a = a.filter(x => x.cx >= src.width * 0.05 && x.cx <= src.width * 0.95 && x.cy <= yMax);
+        return d.readPos(src, CAM.n % 8 === 1).then(a => { tmBc(performance.now() - t0, who); const yMax = src.height * (1.0 - A[1]) / (A[3] - A[1]), yMin = src.height * (0 - A[1]) / (A[3] - A[1]);   // 가운데가 네모 밖 = 다른 박스 라벨
+          a = a.filter(x => x.cx >= src.width * 0.05 && x.cx <= src.width * 0.95 && x.cy <= yMax && x.cy >= yMin);
+          const m = src._m; CAM.bpos = null;
+          if (a.length === 1 && a[0].w && m) { const e = barExt(src, a[0]); const sMM = a[0].w / 95;   // 바코드 막대 위아래 끝 → 진짜 가운데 · 세로 눌림(막대 높이 13mm)
+            CAM.bpos = { x: m.sx + a[0].cx / m.z, y: m.sy + (e ? e.cy : a[0].cy) / m.z, w: a[0].w / m.z, c: e ? Math.max(0.5, Math.min(1.15, e.h / (13 * sMM))) : 0 }; }
           // 라벨 바코드는 네모 폭의 약 90% → 너무 작으면 라벨이 네모보다 작게(멀리) 보이는 것 → 글자 칸이 안 맞으니 붙이지 않음
           if (a.length === 1 && a[0].w && a[0].w < src.width * 0.5) { camToast('🔍 라벨을 네모에 꽉 차게 맞춰 주세요 (조금 더 가까이)', 'info', 1500); return []; }
           return a.map(x => x.v); }); })
@@ -327,13 +351,34 @@ button,input{font-family:inherit}
   function readLabel(cv) {
     const t0 = performance.now();
     if (cv) return ocr().then(w => w.setParameters({ tessedit_pageseg_mode: '11' }).then(() => w.recognize(cv))).then(r => { tmOcr(performance.now() - t0); return r.data && r.data.text || ''; });   // 사진: 통째로
-    const parts = { no: region.apply(null, RG.no.concat([1000])), spec: region.apply(null, RG.spec.concat([1200])), qty: region.apply(null, RG.qty.concat([600])) };
+    const parts = bparts() || { no: region.apply(null, RG.no.concat([1000])), spec: region.apply(null, RG.spec.concat([1200])), qty: region.apply(null, RG.qty.concat([600])) };
     if (!parts.no) return Promise.resolve(null);
     return ocr().then(w => w.setParameters({ tessedit_pageseg_mode: '6' }).then(() => {
       const out = {}; let p = Promise.resolve();
-      ['no', 'spec', 'qty'].forEach(k => { p = p.then(() => parts[k] ? w.recognize(parts[k]).then(r => { out[k] = r.data && r.data.text || ''; }) : null); });
-      return p.then(() => { tmOcr(performance.now() - t0); CAM.ocrTxt = out; return out; });
+      ['no', 'spec', 'qty'].forEach(k => { p = p.then(() => parts[k] ? (k === 'qty' && parts.anchored ? w.setParameters({ tessedit_char_whitelist: '0123456789' }) : Promise.resolve()).then(() => w.recognize(parts[k])).then(r => { out[k] = r.data && r.data.text || ''; }) : null); });
+      p = p.then(() => { if (!parts.anchored || /[A-Z]{2}\d{6}/.test(compact(out.no))) return; const n2 = bparts(['no2']); return n2 && n2.no2 ? w.recognize(n2.no2).then(r => { out.no = (r.data && r.data.text || '') + '\n' + (out.no || ''); }) : null; });   // 제조 NO 못 찾으면 값 줄만 바짝 잘라 한 번 더
+      p = p.then(() => { if (!parts.anchored || /\d/.test(out.qty || '')) return; const q2 = bparts(['qty2']); return q2 && q2.qty2 ? w.setParameters({ tessedit_char_whitelist: '0123456789' }).then(() => w.recognize(q2.qty2)).then(r => { out.qty = r.data && r.data.text || ''; }) : null; });
+      return p.then(() => w.setParameters({ tessedit_char_whitelist: '', tessedit_pageseg_mode: '6' })).then(() => { tmOcr(performance.now() - t0); CAM.ocrTxt = out; out.anchored = !!parts.anchored; return out; });
     }));
+  }
+  // v159 바코드 위치로 칸 잡기 — mm 단위(라벨 가로 100mm, 바코드 가운데 기준 위쪽 거리) · 세로 눌림 0.7~1.0 까지 덮음
+  function bparts(only) {
+    const b = CAM.bpos; if (!b || !(b.w > 50)) return null;
+    const s = b.w / 95, L = b.x - 50 * s, c = b.c, k = v => v * (c || 1);
+    // c(세로 눌림)를 알면 그만큼 줄여서 정확히 · 모르면 0.7~1.0 을 덮게 넉넉히  (거리 = 바코드 가운데에서 위로 mm, 정면 기준 실측)
+    // c 는 ±0.1 정도 틀릴 수 있어 위쪽 끝은 c+여유, 아래쪽 끝은 c−여유로 (칸 경계에서 글자가 반만 잘리면 잘 못 읽음)
+    const mm = (x0, x1, dTop, dBot, maxW, zMax, mg) => { const g = mg == null ? 0.1 : mg; return vcrop(L + x0 * s, b.y - (c ? dTop * (c + g) : dTop) * s, L + x1 * s, b.y - (c ? dBot * Math.max(0.5, c - g) : dBot * 0.7) * s, maxW, zMax, c && c < 0.85 ? Math.min(1.6, 1 / c) : 1); };
+    // 좌우는 넉넉히(실제 라벨은 비스듬하면 위쪽 칸이 옆으로 밀려 보임) · 글자 크기 키워서 읽음
+    const P = { no: () => mm(-10, 52, 65, 46, 1100), spec: () => mm(-8, 72, 24, 10, 1300), qty: () => mm(70, 91, 19.5, 11, 500),   /* 수량 숫자만 (「개」·테두리 빼고) */ name: () => mm(-8, 106, 44, 26, 1300), qty2: () => mm(74, 90, 18.5, 12.5, 600, 3, 0.05), no2: () => mm(-10, 52, 58.5, 49.5, 1100, 2, 0.04) };   /* no2: 제조 NO 값 줄만 바짝 */
+    const o = { anchored: true }; (only || ['no', 'spec', 'qty']).forEach(k => { o[k] = P[k](); }); return o.no || only ? o : null;
+  }
+  // 제조 NO만 한 번 더 (반사·흔들림으로 놓친 경우)
+  function readAgain(keys) {
+    keys = keys.map(k => k === 'qty' ? 'qty2' : k === 'no' ? 'no2' : k);
+    const parts = bparts(keys) || (keys.indexOf('no') >= 0 ? { no: region.apply(null, RG.no.concat([1000])) } : null); if (!parts) return Promise.resolve({});
+    return ocr().then(w => w.setParameters({ tessedit_pageseg_mode: '6' }).then(() => { const out = {}; let p = Promise.resolve();
+      keys.forEach(k => { p = p.then(() => parts[k] ? (k === 'qty2' ? w.setParameters({ tessedit_char_whitelist: '0123456789' }) : Promise.resolve()).then(() => w.recognize(parts[k])).then(r => { out[k === 'qty2' ? 'qty' : k === 'no2' ? 'no' : k] = r.data && r.data.text || ''; }) : null); });
+      return p.then(() => w.setParameters({ tessedit_char_whitelist: '', tessedit_pageseg_mode: '6' })).then(() => out); }));
   }
   // 글자 → 오더번호 후보 · 규격 · 수량 (칸별이면 칸 안에서만 · 통째면 줄마다)
   const lines_ = t => String(t || '').toUpperCase().split(/\n+/).map(x => x.trim()).filter(Boolean);
@@ -348,6 +393,7 @@ button,input{font-family:inherit}
   const specsOf = t => lines_(t).map(x => x.replace(/\s*([*X×%#+()])\s*/g, '$1').replace(/(\d|\))[X×%#+](?=\d)/g, '$1*').replace(/(\d|\))[X×%#+](?=\d)/g, '$1*'))
     .reduce((a, x) => a.concat(x.match(/\d{2,4}(?:\.\d{1,2})?\*\d{1,3}(?:\(\d{1,3}(?:\.\d{1,2})?\))?\*\d{1,4}(?:\.\d{1,2})?(?![\d.])/g) || []), []).filter((x, i, a) => a.findIndex(y => specN(y) === specN(x)) === i);
   function qtyOf(R0) {
+    if (R0 && typeof R0 === 'object' && R0.anchored) { const n = (String(R0.qty || '').match(/\d+/g) || []); return n.length === 1 && n[0].length <= 4 && Number(n[0]) > 0 ? Number(n[0]) : 0; }
     if (R0 && typeof R0 === 'object') { const L = lines_(R0.qty).filter(x => /\d/.test(x)); const m = L.length ? /(\d{1,4})/.exec(L[L.length - 1]) : null; return m ? Number(m[1]) : 0; }
     const m = /M\/S\D{0,3}(\d{1,4})/.exec(compact(R0)); return m ? Number(m[1]) : 0;
   }
@@ -367,6 +413,13 @@ button,input{font-family:inherit}
     setPause(true); camToast('라벨 글자 읽는 중…', 'info', 0);
     const to = new Promise(r => setTimeout(() => r(null), CAM.ocrW ? 9000 : 25000));
     return Promise.race([readLabel(cv), to]).catch(() => null).then(txt => {
+      if (cv || txt == null || typeof txt !== 'object') return txt;
+      const R1 = parse(txt, code);
+      if (R1.hit.length && R1.qty) return txt;
+      if (R1.hit.length) return new Promise(r => setTimeout(r, 250)).then(() => readAgain(['qty'])).then(o => o.qty ? Object.assign({}, txt, { qty: o.qty }) : txt).catch(() => txt);   // 수량만 한 번 더
+      camToast('제조 NO 한 번 더 읽는 중…', 'info', 0);
+      return new Promise(r => setTimeout(r, 300)).then(() => readAgain(['no', 'name'])).then(o => Object.assign({}, txt, o.no ? { no: o.no + '\n' + txt.no } : {}, { name: o.name || '' })).catch(() => txt);
+    }).then(txt => {
       camToast(''); setPause(false); decide(code, txt == null ? null : parse(txt, code));
     });
   }
@@ -374,7 +427,7 @@ button,input{font-family:inherit}
     const Cn = compact(noText(txt)).replace(/\|/g, '');
     const t = batch(G.b), orders = t ? t.lines.filter(l => l.st === '대기').map(l => l.order).filter(Boolean) : [];
     const hit = orders.filter(o => Cn.indexOf(norm(o)) >= 0).filter((o, i, a) => a.indexOf(o) === i);
-    return { hit: hit, toks: tokens(noText(txt), code), specs: specsOf(specText(txt)), qty: qtyOf(txt) };
+    return { hit: hit, toks: tokens(noText(txt), code), specs: specsOf(specText(txt)), qty: qtyOf(txt), name: txt && typeof txt === 'object' ? compact(txt.name).replace(/[^A-Z0-9]/g, '') : '' };
   }
   const conf = s => norm(s).replace(/O/g, '0').replace(/[IL]/g, '1').replace(/S/g, '5').replace(/B/g, '8').replace(/Z/g, '2');
   function dist(a, b) { const m = a.length, n = b.length, d = []; for (let i = 0; i <= m; i++) d[i] = [i]; for (let j = 1; j <= n; j++) d[0][j] = j;
@@ -397,6 +450,7 @@ button,input{font-family:inherit}
     const L = t.lines.filter(l => l.st === '대기'); let mode = 'none', best = [];
     if (R && R.toks.length) { const tok = conf(R.toks[0]); const ds = L.map(l => ({ l: l, d: dist(conf(l.order), tok) })).filter(x => x.d <= 2), mn = Math.min.apply(null, ds.map(x => x.d)); best = ds.filter(x => x.d === mn).map(x => x.l); if (best.length) mode = 'sim'; }
     if (!best.length && R && R.specs.length) { best = L.filter(l => specN(l.spec) === specN(R.specs[0])); if (best.length) mode = 'spec'; }
+    if (mode === 'spec' && R.name) { const nm = l => String(l.name || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), sc = l => { const a = nm(l); return a && (R.name.indexOf(a) >= 0 || a.indexOf(R.name) >= 0) ? 0 : dist(a, R.name); }; best.sort((a, b) => sc(a) - sc(b)); }   // v159: 품명은 순서에만
     const left = l => r6(l.qty - got(t, l));
     const rest = L.filter(l => best.indexOf(l) < 0).sort((a, b) => (left(b) > 0) - (left(a) > 0) || left(b) - left(a));
     G.sheet = { kind: 'line', code: code, R: R, move: !!move, mode: mode, best: best, rest: rest, q: '', qty: move ? null : (R && R.qty > 0 && R.qty < 10000 ? R.qty : '') };
@@ -601,7 +655,12 @@ button,input{font-family:inherit}
     if (!cv && !CAM.vid) return cleanDecide(code, null);
     setPause(true); camToast('라벨 글자 읽는 중…', 'info', 0);
     const to = new Promise(r => setTimeout(() => r(null), CAM.ocrW ? 9000 : 25000));
-    return Promise.race([readLabel(cv), to]).catch(() => null).then(txt => { camToast(''); setPause(false); return cleanDecide(code, txt == null ? null : parseLot(txt, code)); });
+    return Promise.race([readLabel(cv), to]).catch(() => null).then(txt => {
+      if (cv || txt == null || typeof txt !== 'object') return txt;
+      const R0 = parseLot(txt, code); if (R0.hitL.length || R0.toks.length) return txt;
+      camToast('제조 NO 한 번 더 읽는 중…', 'info', 0);
+      return new Promise(r => setTimeout(r, 300)).then(() => readAgain(['no'])).then(o => o.no ? Object.assign({}, txt, { no: o.no + '\n' + txt.no }) : txt).catch(() => txt);
+    }).then(txt => { camToast(''); setPause(false); return cleanDecide(code, txt == null ? null : parseLot(txt, code)); });
   }
   function parseLot(txt, code) {
     const Cn = compact(noText(txt)).replace(/\|/g, ''), lots = cleanLots();

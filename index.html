@@ -20,6 +20,8 @@ button,input{font-family:inherit}
 .top .u + .x{margin-left:6px}
 .cam{position:relative;height:42vh;max-height:360px;min-height:220px;background:#111;flex:none;overflow:hidden}
 .cam video{width:100%;height:100%;object-fit:cover;display:block}
+.dg{flex:none;margin:4px 10px 0;font:11px/1.35 ui-monospace,Menlo,monospace;color:#475569;background:#f1f5f9;border-radius:6px;padding:3px 8px}.dg:empty{display:none}
+.cbar{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:6px 10px 0;padding:8px 10px;border-radius:10px;background:#fef3c7;border:1px solid #f59e0b;font-size:13px;font-weight:700;color:#92400e}.cbar[hidden]{display:none}
 .cam .g{position:absolute;left:7%;top:10%;width:86%;height:80%;border:3px solid rgba(255,255,255,.95);border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.45);pointer-events:none}
 .cam .g .gl{position:absolute;left:8px;font-size:11px;font-weight:800;color:#fff;background:rgba(0,0,0,.55);border-radius:6px;padding:1px 6px;white-space:nowrap}
 .cam .g .gl.t1{top:6px}.cam .g .gl.t2{bottom:6px}
@@ -103,12 +105,14 @@ button,input{font-family:inherit}
   const C = { app: ls.get('sc_app') || '', tk: ls.get('sc_tk') || '', user: ls.get('sc_user') || '', exp: Number(ls.get('sc_exp') || 0) };
   let start = { v: '', b: '' };
   (function readHash() {
-    const h = location.hash.replace(/^#/, ''); if (!h) return;
+    let h = location.hash.replace(/^#/, '');
+    try { const qh = new URLSearchParams(location.search).get('h'); if (!h && qh) h = qh; } catch (e) { /* */ }   // v159 크롬으로 열기
+    if (!h) return;
     const q = new URLSearchParams(h);
     if (q.get('a') && /^https:\/\/script\.google(usercontent)?\.com\//.test(q.get('a'))) { C.app = q.get('a'); ls.set('sc_app', C.app); }
     if (q.get('t')) { C.tk = q.get('t'); C.user = q.get('u') || ''; C.exp = Number(q.get('e') || 0); ls.set('sc_tk', C.tk); ls.set('sc_user', C.user); ls.set('sc_exp', String(C.exp)); }
     start = { v: q.get('v') || '', b: q.get('b') || '' };
-    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* */ }   // 주소창에서 로그인 정보 지움
+    try { history.replaceState(null, '', location.pathname); } catch (e) { /* */ }   // 주소창에서 로그인 정보 지움
   })();
   const loggedIn = () => !!(C.tk && (!C.exp || C.exp > Date.now()));
   function logout(msg) { C.tk = ''; ls.del('sc_tk'); ls.del('sc_exp'); show('login', msg); }
@@ -147,17 +151,18 @@ button,input{font-family:inherit}
   function loadScript(src, test) { if (test()) return Promise.resolve(); return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = () => test() ? res() : rej(new Error('불러오기 실패')); s.onerror = () => rej(new Error('불러오기 실패')); document.head.appendChild(s); }); }
   function decoder() {
     if (CAM.dec) return Promise.resolve(CAM.dec);
+    setTimeout(dg, 1500);
     const wasm = () => loadScript('https://cdn.jsdelivr.net/npm/zxing-wasm@2.2.4/dist/iife/reader/index.js', () => !!window.ZXingWASM).then(() => (CAM.dec = { kind: 'wasm',
       read: cv => window.ZXingWASM.readBarcodes(cv.getContext('2d').getImageData(0, 0, cv.width, cv.height), { tryHarder: true, formats: ['Code128', 'Code39', 'EAN-13'], maxNumberOfSymbols: 4 }).then(a => (a || []).filter(x => x.isValid !== false && x.text).map(x => x.text)),
       // v158 위치까지: 네모 가장자리에 살짝 걸친 옆 박스 바코드는 빼려고
-      readPos: cv => window.ZXingWASM.readBarcodes(cv.getContext('2d').getImageData(0, 0, cv.width, cv.height), { tryHarder: true, formats: ['Code128', 'Code39', 'EAN-13'], maxNumberOfSymbols: 4 }).then(a => (a || []).filter(x => x.isValid !== false && x.text).map(x => { const q = x.position || {}, P = [q.topLeft, q.topRight, q.bottomLeft, q.bottomRight].filter(Boolean);
-        return { v: x.text, cx: P.length ? P.reduce((t, z) => t + z.x, 0) / P.length : cv.width / 2, cy: P.length ? P.reduce((t, z) => t + z.y, 0) / P.length : cv.height / 2 }; })) }));
+      readPos: (cv, hard) => window.ZXingWASM.readBarcodes(cv.getContext('2d').getImageData(0, 0, cv.width, cv.height), { tryHarder: !!hard, tryRotate: false, tryInvert: false, formats: ['Code128'], maxNumberOfSymbols: 3 }).then(a => (a || []).filter(x => x.isValid !== false && x.text).map(x => { const q = x.position || {}, P = [q.topLeft, q.topRight, q.bottomLeft, q.bottomRight].filter(Boolean);
+        return { v: x.text, cx: P.length ? P.reduce((t, z) => t + z.x, 0) / P.length : cv.width / 2, cy: P.length ? P.reduce((t, z) => t + z.y, 0) / P.length : cv.height / 2, w: P.length ? Math.max.apply(null, P.map(z => z.x)) - Math.min.apply(null, P.map(z => z.x)) : cv.width }; })) }));
     if ('BarcodeDetector' in window) {
       return Promise.resolve(window.BarcodeDetector.getSupportedFormats ? window.BarcodeDetector.getSupportedFormats() : ['code_128']).then(f => {
         if (f.indexOf('code_128') < 0) throw new Error('no');
         const d = new window.BarcodeDetector({ formats: ['code_128', 'code_39', 'ean_13'].filter(x => f.indexOf(x) >= 0) });
         return (CAM.dec = { kind: 'native', read: src => d.detect(src).then(a => a.map(x => x.rawValue).filter(Boolean)),
-          readPos: src => d.detect(src).then(a => a.filter(x => x.rawValue).map(x => { const b = x.boundingBox || {}; return { v: x.rawValue, cx: (b.x || 0) + (b.width || 0) / 2, cy: (b.y || 0) + (b.height || 0) / 2 }; })) });
+          readPos: src => d.detect(src).then(a => a.filter(x => x.rawValue).map(x => { const b = x.boundingBox || {}; return { v: x.rawValue, cx: (b.x || 0) + (b.width || 0) / 2, cy: (b.y || 0) + (b.height || 0) / 2, w: b.width || 0 }; })) });
       }).catch(() => wasm());
     }
     return wasm();
@@ -171,7 +176,7 @@ button,input{font-family:inherit}
   }
   function camHtml() {
     return '<div class="cam" id="cam"><div class="off" id="camoff">카메라를 켜는 중…</div><span class="live" id="camlive" hidden>● 실시간</span>' +
-      '<div class="tl"><button type="button" id="torch">🔦 조명</button><label>🖼 사진<input type="file" accept="image/*" multiple id="photos" hidden></label></div><div class="t" id="camt" hidden></div></div>';
+      '<div class="tl"><button type="button" id="zoom" hidden>🔍 1x</button><button type="button" id="torch">🔦 조명</button><label>🖼 사진<input type="file" accept="image/*" multiple id="photos" hidden></label></div><div class="t" id="camt" hidden></div></div><div class="dg" id="camdg"></div>' + chromeBar();
   }
   function camToast(m, k, ms) { const t = $('camt'); if (!t) { if (m) toast(String(m).replace(/<[^>]+>/g, ''), k === 'bad'); return; } clearTimeout(CAM.ctT); t.hidden = !m; t.className = 't' + (k ? ' ' + k : ''); t.innerHTML = m || ''; if (m && ms !== 0) CAM.ctT = setTimeout(() => { t.hidden = true; }, ms || 3500); }
   function camStart() {
@@ -181,8 +186,44 @@ button,input{font-family:inherit}
     navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }).then(st => {
       if (['scan', 'out', 'find', 'clean'].indexOf(G.view) < 0) { st.getTracks().forEach(t => t.stop()); return; }
       CAM.st = st; CAM.vid = document.createElement('video'); CAM.vid.setAttribute('playsinline', ''); CAM.vid.muted = true; CAM.vid.srcObject = st;
-      CAM.vid.play().catch(() => {}); attach(); CAM.on = true; loop();
+      CAM.vid.play().catch(() => {}); attach(); CAM.on = true; camTune(); loop();
     }).catch(e => camMsg('카메라를 켤 수 없습니다 (' + esc(e && e.name || e) + ').<br>주소창 왼쪽 자물쇠 → 권한 → 카메라 허용을 확인하세요.<br>안 되면 오른쪽 위 [🖼 사진]이나 아래 칸을 쓰세요.'));
+  }
+  // v159 카메라 조정: 자동 초점 계속 · 확대(1x/2x · 폰이 지원할 때만) · 고른 배율 기억
+  function camTune() {
+    const tr = CAM.st && CAM.st.getVideoTracks()[0]; if (!tr) return;
+    const cap = tr.getCapabilities ? tr.getCapabilities() : {};
+    CAM.cap = cap; const adv = [];
+    if ((cap.focusMode || []).indexOf('continuous') >= 0) adv.push({ focusMode: 'continuous' });
+    if (adv.length) tr.applyConstraints({ advanced: adv }).catch(() => {});
+    const zb = $('zoom'); if (zb) zb.hidden = !(cap.zoom && cap.zoom.max >= 1.5);
+    const z = Number(ls.get('sc_zoom') || 1); if (z > 1) setZoom(z);
+    dg();
+  }
+  function setZoom(z) {
+    const tr = CAM.st && CAM.st.getVideoTracks()[0], cap = CAM.cap || {}; if (!tr || !cap.zoom) return;
+    z = Math.max(cap.zoom.min || 1, Math.min(cap.zoom.max || 1, z));
+    tr.applyConstraints({ advanced: [{ zoom: z }] }).then(() => { CAM.zoom = z; ls.set('sc_zoom', String(z)); const zb = $('zoom'); if (zb) zb.textContent = '🔍 ' + (Math.round(z * 10) / 10) + 'x'; dg(); }).catch(() => {});
+  }
+  // v159 진단 표시: 인식기 · 해상도 · 초점 · 배율 · 바코드 1회 · 잡기까지 · 글자
+  const TM = { bc: 0, n: 0, catch: 0, ocr: 0 };
+  function tmBc(ms) { TM.bc = TM.n ? TM.bc * 0.8 + ms * 0.2 : ms; TM.n++; if (TM.n % 5 === 0) dg(); }
+  function tmOcr(ms) { TM.ocr = ms; dg(); }
+  const sec = ms => (ms / 1000).toFixed(ms < 1000 ? 2 : 1) + '초';
+  function dg() {
+    const el = $('camdg'); if (!el) return; const v = CAM.vid, tr = CAM.st && CAM.st.getVideoTracks()[0], st = tr && tr.getSettings ? tr.getSettings() : {};
+    el.textContent = [CAM.dec ? (CAM.dec.kind === 'native' ? '내장 인식' : '예비 인식') : '인식기 준비 중', v && v.videoWidth ? v.videoWidth + '×' + v.videoHeight : '',
+      st.focusMode ? '초점 ' + (st.focusMode === 'continuous' ? '자동' : st.focusMode) : '', (CAM.zoom || st.zoom || 1) > 1 ? (Math.round((CAM.zoom || st.zoom) * 10) / 10) + 'x' : '',
+      TM.n ? '바코드 1회 ' + Math.round(TM.bc) + 'ms' : '', TM.catch ? '잡기 ' + sec(TM.catch) : '', TM.ocr ? '글자 ' + sec(TM.ocr) : ''].filter(Boolean).join(' · ');
+    const cb = $('chromebar'); if (cb) cb.hidden = !needChrome();
+  }
+  // 삼성 인터넷 등 내장 바코드 인식기가 없으면 크롬으로 열기 안내 (로그인 정보를 그대로 넘김 · 크롬에서 바로 주소창에서 지움)
+  const isAndroid = /Android/i.test(navigator.userAgent), isChrome = /Chrome\//.test(navigator.userAgent) && !/SamsungBrowser|EdgA|OPR|Whale|NAVER/i.test(navigator.userAgent);
+  const needChrome = () => isAndroid && !isChrome && !!CAM.dec && CAM.dec.kind !== 'native';
+  function chromeBar() { return '<div class="cbar" id="chromebar"' + (needChrome() ? '' : ' hidden') + '>⚡ 크롬에서 열면 바코드를 훨씬 빨리 읽어요 <button type="button" class="btn sm pri" id="tochrome">크롬으로 열기</button></div>'; }
+  function toChrome() {
+    const h = new URLSearchParams({ a: C.app, t: C.tk, u: C.user, e: String(C.exp || ''), v: G.view || '', b: G.b || '' }).toString();
+    location.href = 'intent://' + location.host + location.pathname + '?h=' + encodeURIComponent(h) + '#Intent;scheme=https;package=com.android.chrome;end';
   }
   function camMsg(m) { const o = $('camoff'); if (o) { o.hidden = false; o.innerHTML = m; } }
   function attach() {
@@ -193,7 +234,7 @@ button,input{font-family:inherit}
     setPause(CAM.pause);
   }
   function camStop() { CAM.on = false; clearTimeout(CAM.loopT); if (CAM.st) { try { CAM.st.getTracks().forEach(t => t.stop()); } catch (e) { /* */ } } CAM.st = null; CAM.vid = null; }
-  function setPause(p) { CAM.pause = !!p; const lv = $('camlive'); if (lv) { lv.className = 'live' + (p ? ' pause' : ''); lv.textContent = p ? '❚❚ 잠깐 멈춤' : '● 실시간'; } }
+  function setPause(p) { if (p) CAM.since = 0; CAM.pause = !!p; const lv = $('camlive'); if (lv) { lv.className = 'live' + (p ? ' pause' : ''); lv.textContent = p ? '❚❚ 잠깐 멈춤' : '● 실시간'; } }
   /* v158 네모 = 라벨의 제조 NO ~ 바코드 끝 (가로 100mm : 세로 70mm) · 바코드·글자 모두 네모 안쪽만 읽음 */
   const G_RATIO = 0.7, G_PAD = 0.04;
   function guideLay() {
@@ -214,6 +255,17 @@ button,input{font-family:inherit}
     sx = Math.max(0, sx); sy = Math.max(0, sy); sw = Math.min(vw - sx, sw); sh = Math.min(vh - sy, sh);
     return sw > 10 && sh > 10 ? { sx: sx, sy: sy, sw: sw, sh: sh } : null;
   }
+  // v159 네모 기준 비율 영역(가로 fx0~fx1, 세로 fy0~fy1 · 0=제조 NO 선, 1=바코드 끝 선) → 카메라 영상에서 잘라냄 (원래 해상도 · maxW 넘으면 줄임)
+  function region(fx0, fy0, fx1, fy1, maxW) {
+    const v = CAM.vid, box = $('cam'); if (!v || !v.videoWidth || !box || !CAM.g) return null;
+    const vw = v.videoWidth, vh = v.videoHeight, cw = box.clientWidth, ch = box.clientHeight, k = Math.max(cw / vw, ch / vh), ox = (cw - vw * k) / 2, oy = (ch - vh * k) / 2;
+    let sx = (CAM.g.x + CAM.g.w * fx0 - ox) / k, sy = (CAM.g.y + CAM.g.h * fy0 - oy) / k, sw = CAM.g.w * (fx1 - fx0) / k, sh = CAM.g.h * (fy1 - fy0) / k;
+    if (sx < 0) { sw += sx; sx = 0; } if (sy < 0) { sh += sy; sy = 0; } sw = Math.min(vw - sx, sw); sh = Math.min(vh - sy, sh);
+    if (!(sw > 10 && sh > 10)) return null;
+    const z = Math.min(1, (maxW || 99999) / sw), cv = document.createElement('canvas'); cv.width = Math.round(sw * z); cv.height = Math.round(sh * z);
+    const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height); return cv;
+  }
+  const BAND = [-0.03, 0.6, 1.03, 1.05];   // 바코드 띠 (라벨 실측: 바코드 = 네모 세로 81~100%)
   function frame(full) {
     const v = CAM.vid; if (!v || !v.videoWidth) return null;
     const gs0 = guideSrc();
@@ -228,15 +280,23 @@ button,input{font-family:inherit}
     clearTimeout(CAM.loopT);
     if (!CAM.on || !CAM.vid) return;
     if (CAM.pause || $('sh').classList.contains('on')) { CAM.loopT = setTimeout(loop, 300); return; }
-    decoder().then(d => { const src = frame(false); /* v158: 바코드도 네모 안쪽만 */ if (!src || !CAM.vid.videoWidth) return [];
-        // 가운데가 네모 가장자리 띠(위아래 8% · 좌우 5%)에 있는 바코드 = 옆 박스 라벨이 살짝 걸친 것 → 무시
-        return d.readPos(src).then(a => a.filter(x => x.cy >= src.height * 0.08 && x.cy <= src.height * 0.92 && x.cx >= src.width * 0.05 && x.cx <= src.width * 0.95).map(x => x.v)); })
+    let t0 = 0;
+    decoder().then(d => { // v159: 네모 아래쪽 바코드 띠만, 원래 해상도로 → 인식기에게는 바코드가 사진을 꽉 채움 (가까이 댄 것과 같음)
+        const src = region(BAND[0], BAND[1], BAND[2], BAND[3], d.kind === 'native' ? 1600 : 1000); if (!src) return [];
+        t0 = performance.now(); CAM.n = (CAM.n || 0) + 1;
+        // 좌우 가장자리(5%)에 가운데가 있는 바코드 = 옆 박스 라벨이 살짝 걸친 것 → 무시
+        return d.readPos(src, CAM.n % 4 === 0).then(a => { tmBc(performance.now() - t0); const yMax = src.height * (1.0 - BAND[1]) / (BAND[3] - BAND[1]);   // 가운데가 네모 아래 선보다 밑 = 아래 박스 라벨
+          a = a.filter(x => x.cx >= src.width * 0.05 && x.cx <= src.width * 0.95 && x.cy <= yMax);
+          // 라벨 바코드는 네모 폭의 약 90% → 너무 작으면 라벨이 네모보다 작게(멀리) 보이는 것 → 글자 칸이 안 맞으니 붙이지 않음
+          if (a.length === 1 && a[0].w && a[0].w < src.width * 0.5) { camToast('🔍 라벨을 네모에 꽉 차게 맞춰 주세요 (조금 더 가까이)', 'info', 1500); return []; }
+          return a.map(x => x.v); }); })
       .then(codes => {
         codes = (codes || []).map(norm).filter((c, i, a) => c && a.indexOf(c) === i);
-        if (codes.length > 1) { camToast('⚠ 바코드가 ' + codes.length + '개 보여요 — 네모 안에 라벨 하나만 들어오게 맞춰 주세요', 'warn', 2500); return; }
+        if (codes.length > 1) { camToast('⚠ 바코드가 ' + codes.length + '개 보여요 — 네모 안에 라벨 하나만 들어오게 맞춰 주세요', 'warn', 2500); return; }   // 「라벨 두 장」은 바코드 개수로만 판단
         const c = codes[0];
-        if (c && !(CAM.last[c] && Date.now() - CAM.last[c] < 4000)) { CAM.last[c] = Date.now(); return onCode(c, 'cam'); }
-      }).catch(() => {}).then(() => { if (CAM.on) CAM.loopT = setTimeout(loop, CAM.dec && CAM.dec.kind === 'native' ? 150 : 300); });
+        if (!c && !CAM.since) CAM.since = Date.now();
+        if (c && !(CAM.last[c] && Date.now() - CAM.last[c] < 4000)) { CAM.last[c] = Date.now(); if (CAM.since) { TM.catch = Date.now() - CAM.since; CAM.since = 0; dg(); } return onCode(c, 'cam'); }
+      }).catch(() => {}).then(() => { if (CAM.on) CAM.loopT = setTimeout(loop, CAM.dec && CAM.dec.kind === 'native' ? 60 : 80); });
   }
   // 사진 (예비): 폰 카메라 앱 · 갤러리
   function imgOf(file) { return new Promise((res, rej) => { const url = URL.createObjectURL(file), im = new Image(); im.onload = () => { const k = Math.min(1, 3000 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url); res(cv); }; im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('사진을 열 수 없습니다.')); }; im.src = url; }); }
@@ -255,6 +315,36 @@ button,input{font-family:inherit}
   const waitSheet = () => new Promise(r => { const f = () => ($('sh').classList.contains('on') ? setTimeout(f, 250) : r()); setTimeout(f, 50); });
 
   /* ---------- 찍은 바코드 처리 ---------- */
+  // v159 라벨 칸별 글자 읽기 (네모 기준 비율 · 라벨 실측) — 옆 칸 날짜가 제조 NO에 붙는 일 없음
+  const RG = { no: [-0.02, -0.06, 0.5, 0.24], spec: [-0.02, 0.48, 0.7, 0.8], qty: [0.67, 0.48, 1.02, 0.8] };
+  function readLabel(cv) {
+    const t0 = performance.now();
+    if (cv) return ocr().then(w => w.setParameters({ tessedit_pageseg_mode: '11' }).then(() => w.recognize(cv))).then(r => { tmOcr(performance.now() - t0); return r.data && r.data.text || ''; });   // 사진: 통째로
+    const parts = { no: region.apply(null, RG.no.concat([1000])), spec: region.apply(null, RG.spec.concat([1200])), qty: region.apply(null, RG.qty.concat([600])) };
+    if (!parts.no) return Promise.resolve(null);
+    return ocr().then(w => w.setParameters({ tessedit_pageseg_mode: '6' }).then(() => {
+      const out = {}; let p = Promise.resolve();
+      ['no', 'spec', 'qty'].forEach(k => { p = p.then(() => parts[k] ? w.recognize(parts[k]).then(r => { out[k] = r.data && r.data.text || ''; }) : null); });
+      return p.then(() => { tmOcr(performance.now() - t0); CAM.ocrTxt = out; return out; });
+    }));
+  }
+  // 글자 → 오더번호 후보 · 규격 · 수량 (칸별이면 칸 안에서만 · 통째면 줄마다)
+  const lines_ = t => String(t || '').toUpperCase().split(/\n+/).map(x => x.trim()).filter(Boolean);
+  const compact = t => lines_(t).map(x => x.replace(/\s+/g, '')).join('|');   // 줄 사이에 | → 다음 줄 글자가 붙지 않음
+  function tokens(t, code) {
+    const T = String(t || '').toUpperCase(), Cc = compact(t);
+    return (T.replace(/[^A-Z0-9\n ]/g, ' ').match(/[A-Z]{2}[0-9A-Z]{8,14}/g) || []).concat(Cc.match(/[A-Z]{2}\d{6}[0-9A-Z]{2,8}/g) || [])
+      .filter(x => !/^PD/.test(x) && (x.match(/\d/g) || []).length >= 6 && x !== norm(code)).filter((x, i, a) => a.indexOf(x) === i)
+      .filter((x, i, a) => !a.some(y => y !== x && y.length < x.length && x.indexOf(y) === 0));   // GN…0101 과 GN…010120 → 짧은 것만
+  }
+  // 규격: 줄마다 기호 앞뒤 띄어쓰기만 붙이고 찾음 (공백을 다 없애면 「76.2 28 m/s」 → 76.228 처럼 뒤 숫자가 붙음) · * 를 %·#·+·x 로 읽어도 됨
+  const specsOf = t => lines_(t).map(x => x.replace(/\s*([*X×%#+()])\s*/g, '$1').replace(/(\d|\))[X×%#+](?=\d)/g, '$1*').replace(/(\d|\))[X×%#+](?=\d)/g, '$1*'))
+    .reduce((a, x) => a.concat(x.match(/\d{2,4}(?:\.\d{1,2})?\*\d{1,3}(?:\(\d{1,3}(?:\.\d{1,2})?\))?\*\d{1,4}(?:\.\d{1,2})?(?![\d.])/g) || []), []).filter((x, i, a) => a.findIndex(y => specN(y) === specN(x)) === i);
+  function qtyOf(R0) {
+    if (R0 && typeof R0 === 'object') { const L = lines_(R0.qty).filter(x => /\d/.test(x)); const m = L.length ? /(\d{1,4})/.exec(L[L.length - 1]) : null; return m ? Number(m[1]) : 0; }
+    const m = /M\/S\D{0,3}(\d{1,4})/.exec(compact(R0)); return m ? Number(m[1]) : 0;
+  }
+  const noText = R0 => R0 && typeof R0 === 'object' ? R0.no : R0, specText = R0 => R0 && typeof R0 === 'object' ? R0.spec : R0;
   function onCode(code, src, cv) {
     if (G.view === 'find') return lookup(code);
     if (G.view === 'out') return outCode(code);
@@ -266,23 +356,18 @@ button,input{font-family:inherit}
     if (dup) { beep(false); G.mine[code] = 1; const l = dup.li != null ? G.lines.find(y => y.b === dup.b && y.li === dup.li) : null;
       ev('err', esc(code) + ' — ' + (dup.b !== t.id ? '다른 입고 묶음에 이미 찍힌 박스입니다' : l ? '이미 <b>' + esc(l.order) + '</b>에 붙은 박스입니다' : '이미 [엑셀에 없는 박스]로 찍혀 있습니다'));
       camToast('⚠ ' + esc(code) + ' 이미 찍은 박스', 'bad'); return; }
-    const pic = cv || (src === 'cam' ? frame(true) : null);
-    if (!pic) { ask(code, null); return; }
+    if (!cv && src !== 'cam') { ask(code, null); return; }
     setPause(true); camToast('라벨 글자 읽는 중…', 'info', 0);
     const to = new Promise(r => setTimeout(() => r(null), CAM.ocrW ? 9000 : 25000));
-    return Promise.race([ocr().then(w => w.recognize(pic).then(r => r.data && r.data.text || '')), to]).catch(() => null).then(txt => {
+    return Promise.race([readLabel(cv), to]).catch(() => null).then(txt => {
       camToast(''); setPause(false); decide(code, txt == null ? null : parse(txt, code));
     });
   }
   function parse(txt, code) {
-    const T = String(txt || '').toUpperCase(), Cc = T.replace(/\s+/g, '');
+    const Cn = compact(noText(txt)).replace(/\|/g, '');
     const t = batch(G.b), orders = t ? t.lines.filter(l => l.st === '대기').map(l => l.order).filter(Boolean) : [];
-    const hit = orders.filter(o => Cc.indexOf(norm(o)) >= 0).filter((o, i, a) => a.indexOf(o) === i);
-    const toks = (T.replace(/[^A-Z0-9\n ]/g, ' ').match(/[A-Z]{2}[0-9A-Z]{8,14}/g) || []).concat(Cc.match(/[A-Z]{2}\d{6}[0-9A-Z]{2,8}/g) || [])
-      .filter(x => !/^PD/.test(x) && (x.match(/\d/g) || []).length >= 6 && x !== norm(code)).filter((x, i, a) => a.indexOf(x) === i);
-    const sp = (Cc.replace(/[X×]/g, '*').match(/\d{2,4}(?:\.\d+)?\*\d{1,3}(?:\(\d{1,3}\))?\*\d{1,4}(?:\.\d+)?/g) || []).filter((x, i, a) => a.indexOf(x) === i);
-    const qm = /M\/S\D{0,3}(\d{1,4})/.exec(Cc);
-    return { hit: hit, toks: toks, specs: sp, qty: qm ? Number(qm[1]) : 0 };
+    const hit = orders.filter(o => Cn.indexOf(norm(o)) >= 0).filter((o, i, a) => a.indexOf(o) === i);
+    return { hit: hit, toks: tokens(noText(txt), code), specs: specsOf(specText(txt)), qty: qtyOf(txt) };
   }
   const conf = s => norm(s).replace(/O/g, '0').replace(/[IL]/g, '1').replace(/S/g, '5').replace(/B/g, '8').replace(/Z/g, '2');
   function dist(a, b) { const m = a.length, n = b.length, d = []; for (let i = 0; i <= m; i++) d[i] = [i]; for (let j = 1; j <= n; j++) d[0][j] = j;
@@ -290,11 +375,8 @@ button,input{font-family:inherit}
   function decide(code, R) {
     const t = batch(G.b); if (!t) return;
     if (R) {
-      const others = R.toks.filter(x => R.hit.every(h => norm(h) !== x));
-      if (R.hit.length > 1 || (R.hit.length === 1 && others.length) || R.toks.length > 1 || R.specs.length > 1) {
-        beep(false); camToast('⚠ 라벨이 두 장 보여요 — 네모 안에 라벨 하나만 들어오게 맞춰 주세요 (붙이지 않음)', 'warn', 4000);
-        ev('warn', '⚠ ' + esc(code) + ' — 라벨이 두 장 보여서 붙이지 않았습니다. 다시 찍어주세요.'); CAM.last[code] = 0; return;
-      }
+      // v159: 「라벨 두 장」은 바코드 개수로만 판단 · 글자에서 오더가 여러 개 읽히면 자동으로 붙이지 않고 고르기 화면
+      if (R.hit.length > 1) return ask(code, R);
       if (R.hit.length === 1) { const l = t.lines.find(y => y.order === R.hit[0] && y.st === '대기');
         if (l && R.specs[0] && specN(R.specs[0]) !== specN(l.spec)) return chg(code, l, R, R.qty > 0 && R.qty < 10000 ? R.qty : defQty(t, l), R.hit[0]);
         if (l) { attachBox(code, l.li, R.qty > 0 && R.qty < 10000 ? R.qty : defQty(t, l), { gn: R.hit[0], spec: R.specs[0] || '', rq: R.qty || '', how: '자동' });
@@ -509,25 +591,21 @@ button,input{font-family:inherit}
   function cleanCode(code, cv) {
     const known = G.stock.find(x => x.code === code) || G.boxes.find(x => x.code === code);
     if (known) { if (G.mine[code]) return; G.mine[code] = 1; beep(false); ev('err', '⚠ ' + esc(code) + ' — 이미 등록된 박스입니다' + (known.order ? ' (' + esc(known.order) + ')' : '')); return; }
-    const pic = cv || (CAM.vid ? frame(true) : null);
-    if (!pic) return cleanDecide(code, null);
+    if (!cv && !CAM.vid) return cleanDecide(code, null);
     setPause(true); camToast('라벨 글자 읽는 중…', 'info', 0);
     const to = new Promise(r => setTimeout(() => r(null), CAM.ocrW ? 9000 : 25000));
-    return Promise.race([ocr().then(w => w.recognize(pic).then(r => r.data && r.data.text || '')), to]).catch(() => null).then(txt => { camToast(''); setPause(false); return cleanDecide(code, txt == null ? null : parseLot(txt, code)); });
+    return Promise.race([readLabel(cv), to]).catch(() => null).then(txt => { camToast(''); setPause(false); return cleanDecide(code, txt == null ? null : parseLot(txt, code)); });
   }
   function parseLot(txt, code) {
-    const T = String(txt || '').toUpperCase(), Cc = T.replace(/\s+/g, ''), lots = cleanLots();
-    const hitL = lots.filter(l => l.order && Cc.indexOf(norm(l.order)) >= 0);
-    const toks = (T.replace(/[^A-Z0-9\n ]/g, ' ').match(/[A-Z]{2}[0-9A-Z]{8,14}/g) || []).concat(Cc.match(/[A-Z]{2}\d{6}[0-9A-Z]{2,8}/g) || []).filter(x => !/^PD/.test(x) && (x.match(/\d/g) || []).length >= 6 && x !== norm(code)).filter((x, i, a) => a.indexOf(x) === i);
-    const sp = (Cc.replace(/[X×]/g, '*').match(/\d{2,4}(?:\.\d+)?\*\d{1,3}(?:\(\d{1,3}\))?\*\d{1,4}(?:\.\d+)?/g) || []).filter((x, i, a) => a.indexOf(x) === i);
-    const qm = /M\/S\D{0,3}(\d{1,4})/.exec(Cc);
-    return { hitL: hitL, toks: toks, specs: sp, qty: qm ? Number(qm[1]) : 0 };
+    const Cn = compact(noText(txt)).replace(/\|/g, ''), lots = cleanLots();
+    const hitL = lots.filter(l => l.order && Cn.indexOf(norm(l.order)) >= 0);
+    return { hitL: hitL, toks: tokens(noText(txt), code), specs: specsOf(specText(txt)), qty: qtyOf(txt) };
   }
   function cleanDecide(code, R) {
     const lots = cleanLots();
     if (R) {
       const ords = Array.from(new Set(R.hitL.map(l => l.order)));
-      if (ords.length > 1 || R.toks.length > 1 || R.specs.length > 1) { beep(false); camToast('⚠ 라벨이 두 장 보여요 — 네모 안에 라벨 하나만 들어오게 맞춰 주세요', 'warn', 4000); ev('warn', '⚠ ' + esc(code) + ' — 라벨이 두 장 보여서 붙이지 않았습니다.'); CAM.last[code] = 0; return; }
+      if (ords.length > 1) return lotAskC(code, R);   // v159: 「두 장」은 바코드로만 · 글자가 애매하면 고르기
       if (R.hitL.length === 1) return lotGo(code, R.hitL[0], R, '자동');
       const gn = R.toks[0];
       if (gn) { const pb = G.stock.filter(x => x.gn && norm(x.gn) === norm(gn)).sort((a, b) => (b.at || 0) - (a.at || 0))[0]; const pl = pb && lots.find(l => l.key === lotK(pb)); if (pl) return lotGo(code, pl, R, '같이'); }
@@ -753,6 +831,8 @@ button,input{font-family:inherit}
       busy(true); api('bcAdjust', { lots: L.map(x => x.nb ? { key: x.key, to: x.to, nb: x.nb } : { key: x.key, to: x.to }) }).then(r => { busy(false); sessDel(done); toast(r.message || '재고를 맞췄습니다.'); G.view = 'clean'; load(); render(); }).catch(x => { busy(false); fail(x); });
       return;
     }
+    if (T.closest('#zoom')) { const m = (CAM.cap && CAM.cap.zoom && CAM.cap.zoom.max) || 1; setZoom((CAM.zoom || 1) > 1.4 ? 1 : Math.min(2, m)); return; }
+    if (T.closest('#tochrome')) return toChrome();
     if (T.closest('#torch')) { const tr = CAM.st && CAM.st.getVideoTracks()[0]; if (!tr) return; CAM.torch = !CAM.torch; tr.applyConstraints({ advanced: [{ torch: CAM.torch }] }).catch(() => toast('이 기기는 조명을 켤 수 없습니다.', true)); return; }
     const bm = T.closest('[data-bm]'); if (bm) { const x = G.boxes.find(y => y.code === bm.dataset.bm); if (x && !x._p) ask(x.code, null, true); return; }
     const ox = T.closest('[data-ox]'); if (ox) { G.out = G.out.filter(y => y.code !== ox.dataset.ox); render(true); return; }
@@ -795,7 +875,7 @@ button,input{font-family:inherit}
   setInterval(() => { if (G.view === 'scan' && document.visibilityState === 'visible' && Date.now() - G.at > 15000 && !G.boxes.some(x => x._p) && !$('sh').classList.contains('on')) load(true); }, 3000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (CAM.st) { camStop(); CAM.resume = true; } } else if (CAM.resume) { CAM.resume = false; if (['scan', 'out', 'find', 'clean'].indexOf(G.view) >= 0) { const box = $('cam'); if (box) { box.querySelectorAll('video,.g,.r').forEach(n => n.remove()); const o = $('camoff'); if (o) { o.hidden = false; o.textContent = '카메라를 켜는 중…'; } } camStart(); } } });
   // 시험용 (자동 테스트에서만 씀)
-  window.__sc = { G: G, C: C, CAM: CAM, cleanDecide: cleanDecide, decide: decide, onCode: onCode, parse: parse, show: show, load: load };
+  window.__sc = { G: G, C: C, CAM: CAM, parseT: parse, cleanDecide: cleanDecide, decide: decide, onCode: onCode, parse: parse, show: show, load: load };
 
   /* ---------- 시작 ---------- */
   if (!C.app || !loggedIn()) { show('login', C.app && C.tk ? '로그인이 끝났습니다 (자정). 다시 로그인하세요.' : ''); }

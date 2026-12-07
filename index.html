@@ -223,7 +223,7 @@ button,input{font-family:inherit}
   function tmBc(ms, who) { if (who === 'native') return; TM.bc = TM.n ? TM.bc * 0.8 + ms * 0.2 : ms; TM.n++; if (TM.n % 5 === 0) dg(); }
   function tmOcr(ms) { TM.ocr = ms; dg(); }
   const sec = ms => (ms / 1000).toFixed(ms < 1000 ? 2 : 1) + '초';
-  const SCAN_VER = 'scan v160b';
+  const SCAN_VER = 'scan v160c';
   function dgText() {
     const v = CAM.vid, tr = CAM.st && CAM.st.getVideoTracks()[0], st = tr && tr.getSettings ? tr.getSettings() : {}, cap = CAM.cap || {}, ua = navigator.userAgent;
     const br = (/SamsungBrowser\/[\d.]+/.exec(ua) || /Chrome\/[\d.]+/.exec(ua) || /Firefox\/[\d.]+/.exec(ua) || [''])[0], dev = (/Android [\d.]+; ([^)]+)\)/.exec(ua) || [])[1] || (/Android [\d.]+/.exec(ua) || [''])[0];
@@ -405,6 +405,62 @@ button,input{font-family:inherit}
   }
   function wasmRead(c, opt) { return window.ZXingWASM.readBarcodes(c.getContext('2d').getImageData(0, 0, c.width, c.height), Object.assign({ tryHarder: true, tryRotate: false, tryInvert: false, formats: ['Code128'], maxNumberOfSymbols: 4 }, opt || {})).then(a => (a || []).filter(x => x.isValid !== false && x.text).map(x => { const q = x.position || {}, P = [q.topLeft, q.topRight, q.bottomLeft, q.bottomRight].filter(Boolean);
     return { v: x.text, cx: P.reduce((t, z) => t + z.x, 0) / (P.length || 1), cy: P.reduce((t, z) => t + z.y, 0) / (P.length || 1), w: P.length ? Math.max.apply(null, P.map(z => z.x)) - Math.min.apply(null, P.map(z => z.x)) : 0 }; })); }
+
+  /* v160c 자체 Code128 해독 (막대 끝↔끝 거리 방식) — 열전사 프린터로 막대가 굵거나 가늘게 찍혀 zxing·내장 인식기가 못 읽는 라벨용.
+     인접한 막대+빈칸 쌍의 길이로 판단하므로, 막대가 전체적으로 굵어지거나 가늘어져도 결과가 같음 · 검사 숫자(mod 103) 맞을 때만 인정 · 2줄 이상 같은 결과 */
+  const C128 = '212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232'.split(' ');
+  C128.push('233111');   // 106 = 멈춤 (앞 6칸)
+  const C128E = C128.map(p => { const w = p.split('').map(Number); return [w[0] + w[1], w[1] + w[2], w[2] + w[3], w[3] + w[4]]; });
+  function e2eSym(r, i) {   // r[i..i+5] (막대부터) → 기호 번호 (-1: 없음)
+    const s = r[i] + r[i + 1] + r[i + 2] + r[i + 3] + r[i + 4] + r[i + 5]; if (!(s > 0)) return -1; const u = 11 / s;
+    const e = [(r[i] + r[i + 1]) * u, (r[i + 1] + r[i + 2]) * u, (r[i + 2] + r[i + 3]) * u, (r[i + 3] + r[i + 4]) * u];
+    if (e.some(x => x < 1.5 || x > 7.5)) return -1;
+    const t = e.map(Math.round); let best = -1, bd = 9;
+    for (let k = 0; k < C128E.length; k++) { const q = C128E[k]; if (q[0] !== t[0] || q[1] !== t[1] || q[2] !== t[2] || q[3] !== t[3]) continue;
+      // 끝↔끝 값이 같은 기호가 둘일 수 있음 → 막대 굵기 합으로 가림
+      const w = C128[k], bars = (+w[0] + +w[2] + +w[4]), mb = (r[i] + r[i + 2] + r[i + 4]) * u, d = Math.abs(bars - mb); if (d < bd) { bd = d; best = k; } }
+    return best;
+  }
+  function c128Text(syms) {
+    let set = syms[0] === 103 ? 'A' : syms[0] === 104 ? 'B' : 'C', out = '', shift = false;
+    for (let i = 1; i < syms.length; i++) { const v = syms[i], cs = shift ? (set === 'A' ? 'B' : 'A') : set; shift = false;
+      if (cs === 'C') { if (v < 100) out += (v < 10 ? '0' : '') + v; else if (v === 100) set = 'B'; else if (v === 101) set = 'A'; continue; }
+      if (v === 98) { shift = true; continue; } if (v === 99) { set = 'C'; continue; } if (v === 100 && cs === 'A') { set = 'B'; continue; } if (v === 101 && cs === 'B') { set = 'A'; continue; } if (v >= 96) continue;
+      out += cs === 'B' ? String.fromCharCode(v + 32) : v < 64 ? String.fromCharCode(v + 32) : String.fromCharCode(v - 64); }
+    return out;
+  }
+  function c128Runs(r, x0s) {   // 줄 하나의 막대·빈칸 길이 → 해독 (처음이 막대)
+    for (let i = 0; i + 6 <= r.length; i += 2) {
+      const s0 = e2eSym(r, i); if (s0 < 103 || s0 > 105) continue;
+      const syms = [s0]; let j = i + 6, ok = false;
+      while (j + 6 <= r.length) { const v = e2eSym(r, j); if (v < 0) break; if (v === 106 || (C128[v] === '233111')) { ok = true; break; } syms.push(v); j += 6; }
+      if (!ok || syms.length < 3) continue;
+      const chk = syms.pop(); let sum = syms[0]; for (let k = 1; k < syms.length; k++) sum += k * syms[k]; if (sum % 103 !== chk) continue;
+      return { text: c128Text(syms), a: x0s[i], b: x0s[Math.min(j + 7, x0s.length - 1)] };
+    }
+    return null;
+  }
+  function e2eRead(cv) {
+    const W = cv.width, H = cv.height; if (W < 80 || H < 8) return [];
+    const d = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data, votes = {}, pos = {};
+    const rows = Math.min(48, Math.floor(H / 3));
+    for (let k = 1; k <= rows; k++) {
+      const y = Math.floor(H * k / (rows + 1)), L = new Float32Array(W);
+      for (let x = 0; x < W; x++) { const q = (y * W + x) * 4; L[x] = d[q] * 0.3 + d[q + 1] * 0.59 + d[q + 2] * 0.11; }
+      // 동네 평균으로 흑백 (조명이 고르지 않아도) · 폭의 1/12 창
+      const win = Math.max(8, Math.round(W / 12)), pre = new Float32Array(W + 1); for (let x = 0; x < W; x++) pre[x + 1] = pre[x] + L[x];
+      let mn = 255, mx = 0; for (let x = 0; x < W; x++) { if (L[x] < mn) mn = L[x]; if (L[x] > mx) mx = L[x]; } if (mx - mn < 40) continue;
+      const blk = new Uint8Array(W); for (let x = 0; x < W; x++) { const a = Math.max(0, x - win), b = Math.min(W, x + win + 1), m = (pre[b] - pre[a]) / (b - a); blk[x] = L[x] < Math.min(m, (mn + mx) / 2 + (mx - mn) * 0.15) ? 1 : 0; }
+      const runs = [], xs = []; let cur = blk[0], n = 0, st = 0;
+      for (let x = 0; x < W; x++) { if (blk[x] === cur) n++; else { runs.push([cur, n, st]); cur = blk[x]; n = 1; st = x; } } runs.push([cur, n, st]);
+      [false, true].forEach(rev => {
+        let R = rev ? runs.slice().reverse() : runs; const st0 = R.findIndex(q => q[0] === 1); if (st0 < 0) return; R = R.slice(st0);
+        const r = R.map(q => q[1]), x0s = R.map(q => rev ? q[2] + q[1] : q[2]);
+        const got = c128Runs(r, x0s); if (got && got.text) { votes[got.text] = (votes[got.text] || 0) + 1; if (!pos[got.text]) pos[got.text] = { a: Math.min(got.a, got.b), b: Math.max(got.a, got.b), y: y }; }
+      });
+    }
+    return Object.keys(votes).filter(t => votes[t] >= 2).map(t => ({ v: t, cx: (pos[t].a + pos[t].b) / 2, cy: pos[t].y, w: pos[t].b - pos[t].a, votes: votes[t] }));
+  }
   // v160b 찍기 단계 기록 (진단 줄에 전부 보여 줌)
   const LOG = { steps: [], errs: [] };
   function lg(st) { LOG.steps.push(st); if (LOG.steps.length > 40) LOG.steps.shift(); }
@@ -417,7 +473,7 @@ button,input{font-family:inherit}
   // 한 번 찾기 (오류도 기록)
   function tryRead(kind, c, opt, label) {
     const t0 = performance.now();
-    const p = kind === 'nat' ? CAM.nat.readPos(c) : wasmRead(c, opt);
+    const p = kind === 'nat' ? CAM.nat.readPos(c) : kind === 'e2e' ? Promise.resolve().then(() => e2eRead(c)) : wasmRead(c, opt);
     return p.then(a => { lg(label + ' ' + c.width + '×' + c.height + ' → ' + (a.length ? a.length + '개' : '없음') + ' ' + Math.round(performance.now() - t0) + 'ms'); return a; })
       .catch(e => { lg(label + ' ' + c.width + '×' + c.height + ' → 오류'); lerr(label, e); return []; });
   }
@@ -433,8 +489,11 @@ button,input{font-family:inherit}
       n++; const f = frameCanvas(), G = guideCanvas(f, 1300); if (!G) { lg('영상' + n + ' 네모 위치 없음'); return null; } lastG = G; G._src = '영상 ' + f.width + '×' + f.height;
       const B = rowsOf(G, band0, band1);
       const viaBand = a => a.map(x => Object.assign({}, x, { cy: x.cy + B._y0 }));
-      return (CAM.nat ? tryRead('nat', B, null, '영상' + n + ' 띠 내장') : Promise.resolve([])).then(a => a.length ? viaBand(a) : tryRead('w', B, { tryHarder: false }, '영상' + n + ' 띠 예비').then(viaBand))
-        .then(a => { a = keep(G, a); if (a.length) return { c: G, a: a, how: '영상' + n + ' 띠' }; return tryRead('w', G, { tryHarder: false }, '영상' + n + ' 네모').then(a2 => { a2 = keep(G, a2); return a2.length ? { c: G, a: a2, how: '영상' + n + ' 네모' } : null; }); });
+      // 순서: 자체(막대 끝↔끝, 굵게·가늘게 찍힌 라벨에 강함) → 내장 → 예비(zxing, 흐린 사진에 강함) · 띠 → 네모 전체
+      const att = [['e2e', B, null, '띠 자체', true], ['nat', B, null, '띠 내장', true], ['w', B, { tryHarder: false }, '띠 예비', true], ['e2e', G, null, '네모 자체', false], ['w', G, { tryHarder: false }, '네모 예비', false]].filter(t => t[0] !== 'nat' || CAM.nat);
+      let q = Promise.resolve(null);
+      att.forEach(t => { q = q.then(y => y || tryRead(t[0], t[1], t[2], '영상' + n + ' ' + t[3]).then(a => { a = keep(G, t[4] ? viaBand(a) : a); return a.length ? { c: G, a: a, how: '영상' + n + ' ' + t[3] } : null; })); });
+      return q;
     });
     let p = Promise.resolve(null);
     for (let k = 0; k < 5; k++) p = p.then(x => x || frameStep());
@@ -442,14 +501,18 @@ button,input{font-family:inherit}
     p = p.then(x => { if (x || !lastG) return x; const f = frameCanvas(), base = guideIn(f, PAD); if (!base) return null;
       let q = Promise.resolve(null);
       [[0, 'GlobalHistogram'], [-5, 'LocalAverage'], [5, 'LocalAverage'], [-10, 'LocalAverage'], [10, 'LocalAverage'], [0, 'LocalAverage']].forEach(([d, b]) => { q = q.then(y => { if (y) return y; const c = cropRot(f, base, 1300, d); c._src = '영상 ' + f.width + '×' + f.height;
-        return tryRead('w', c, { tryHarder: true, binarizer: b }, '꼼꼼 ' + (d ? (d > 0 ? '+' : '') + d + '°' : '0°') + (b === 'GlobalHistogram' ? ' 밝기2' : '')).then(a => { a = keep(c, a); return a.length ? { c: c, a: a, how: '꼼꼼 ' + d + '°' } : null; }); }); });
+        const lb = '꼼꼼 ' + (d ? (d > 0 ? '+' : '') + d + '°' : '0°');
+        return (b === 'GlobalHistogram' ? Promise.resolve([]) : tryRead('e2e', c, null, lb + ' 자체')).then(a => { a = keep(c, a); return a.length ? { c: c, a: a, how: lb + ' 자체' } : null; })
+          .then(y2 => y2 || tryRead('w', c, { tryHarder: true, binarizer: b }, lb + (b === 'GlobalHistogram' ? ' 밝기2' : '') + ' 예비').then(a => { a = keep(c, a); return a.length ? { c: c, a: a, how: lb + ' 예비' } : null; })); }); });
       return q; });
     // 3) 고화질 사진 (줄여서)
     p = p.then(x => { if (x) return x; if (performance.now() - t0 > 6000) { lg('시간 초과 → 사진 건너뜀'); return null; }
       return photo().then(ph => { if (!ph) return null; CAM.lastShot = ph; const r = guideIn(ph, PAD); if (!r) { lg('사진 네모 위치 없음'); return null; }
         let q = Promise.resolve(null);
         [[0, 'LocalAverage'], [0, 'GlobalHistogram'], [-5, 'LocalAverage'], [5, 'LocalAverage']].forEach(([d, b]) => { q = q.then(y => { if (y) return y; const c = cropRot(ph, r, 1600, d); c._src = '사진 ' + ph.width + '×' + ph.height;
-          return tryRead('w', c, { tryHarder: true, binarizer: b }, '사진 ' + (d ? (d > 0 ? '+' : '') + d + '°' : '0°') + (b === 'GlobalHistogram' ? ' 밝기2' : '')).then(a => { a = keep(c, a); return a.length ? { c: c, a: a, how: '사진 ' + d + '°' } : null; }); }); });
+          const lb = '사진 ' + (d ? (d > 0 ? '+' : '') + d + '°' : '0°');
+          return (b === 'GlobalHistogram' ? Promise.resolve([]) : tryRead('e2e', c, null, lb + ' 자체')).then(a => { a = keep(c, a); return a.length ? { c: c, a: a, how: lb + ' 자체' } : null; })
+            .then(y2 => y2 || tryRead('w', c, { tryHarder: true, binarizer: b }, lb + (b === 'GlobalHistogram' ? ' 밝기2' : '') + ' 예비').then(a => { a = keep(c, a); return a.length ? { c: c, a: a, how: lb + ' 예비' } : null; })); }); });
         return q; }); });
     return p.then(x => { if (x) x.ms = performance.now() - t0; return x; });
   }
@@ -1157,7 +1220,7 @@ button,input{font-family:inherit}
   setInterval(() => { if (G.view === 'scan' && document.visibilityState === 'visible' && Date.now() - G.at > 15000 && !G.boxes.some(x => x._p) && !$('sh').classList.contains('on')) load(true); }, 3000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (CAM.st) { camStop(); CAM.resume = true; } } else if (CAM.resume) { CAM.resume = false; if (['scan', 'out', 'find', 'clean', 'test'].indexOf(G.view) >= 0) { const box = $('cam'); if (box) { box.querySelectorAll('video,.g,.r').forEach(n => n.remove()); const o = $('camoff'); if (o) { o.hidden = false; o.textContent = '카메라를 켜는 중…'; } } camStart(); } } });
   // 시험용 (자동 테스트에서만 씀)
-  window.__sc = { G: G, C: C, CAM: CAM, parseT: parse, sameDigits: sameDigits, shotFind: shotFind, barTilt: barTilt, barExt: barExt, cleanDecide: cleanDecide, decide: decide, onCode: onCode, parse: parse, show: show, load: load };
+  window.__sc = { G: G, C: C, CAM: CAM, e2eRead: e2eRead, parseT: parse, sameDigits: sameDigits, shotFind: shotFind, barTilt: barTilt, barExt: barExt, cleanDecide: cleanDecide, decide: decide, onCode: onCode, parse: parse, show: show, load: load };
 
   /* ---------- 시작 ---------- */
   if (TESTMODE) { G.tres = []; show('test'); }

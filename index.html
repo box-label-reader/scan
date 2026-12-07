@@ -223,7 +223,7 @@ button,input{font-family:inherit}
   function tmBc(ms, who) { if (who === 'native') return; TM.bc = TM.n ? TM.bc * 0.8 + ms * 0.2 : ms; TM.n++; if (TM.n % 5 === 0) dg(); }
   function tmOcr(ms) { TM.ocr = ms; dg(); }
   const sec = ms => (ms / 1000).toFixed(ms < 1000 ? 2 : 1) + '초';
-  const SCAN_VER = 'scan v161';
+  const SCAN_VER = 'scan v161b';
   function dgText() {
     const v = CAM.vid, tr = CAM.st && CAM.st.getVideoTracks()[0], st = tr && tr.getSettings ? tr.getSettings() : {}, cap = CAM.cap || {}, ua = navigator.userAgent;
     const br = (/SamsungBrowser\/[\d.]+/.exec(ua) || /Chrome\/[\d.]+/.exec(ua) || /Firefox\/[\d.]+/.exec(ua) || [''])[0], dev = (/Android [\d.]+; ([^)]+)\)/.exec(ua) || [])[1] || (/Android [\d.]+/.exec(ua) || [''])[0];
@@ -233,7 +233,7 @@ button,input{font-family:inherit}
     L.push('카메라 ' + (v && v.videoWidth ? v.videoWidth + '×' + v.videoHeight : '꺼짐') + ' · 설정 ' + (st.width || '?') + '×' + (st.height || '?') + ' ' + (st.frameRate ? Math.round(st.frameRate) + 'fps' : '') + ' · 초점 ' + (st.focusMode || '?') + ' · 배율 ' + (st.zoom || CAM.zoom || 1) + (cap.zoom ? '(' + cap.zoom.min + '~' + cap.zoom.max + ')' : '(없음)') + ' · 사진기능 ' + (typeof window.ImageCapture === 'function' ? '있음' : '없음'));
     L.push('인식기 예비 ' + (window.ZXingWASM ? '준비됨' : CAM.dec ? CAM.dec.kind : '안 불러옴') + ' · 내장 ' + (CAM.nat ? '있음' : 'BarcodeDetector' in window ? '형식 없음' : '없음') + ' · 글자 ' + (CAM.ocrW ? '준비됨' : CAM.ocrP ? '불러오는 중' : '안 불러옴'));
     if (CAM.g && v && v.videoWidth) { const r = guideIn({ width: v.videoWidth, height: v.videoHeight }, 0); L.push('네모 화면 ' + [CAM.g.x, CAM.g.y, CAM.g.w, CAM.g.h].map(Math.round).join(',') + ' · 영상 ' + (r ? [r.x, r.y, r.w, r.h].map(Math.round).join(',') : '?') + ' · 상자 ' + ($('cam') ? $('cam').clientWidth + '×' + $('cam').clientHeight : '?')); }
-    L.push('실시간: ' + LIVE.n + '번 확인 · 1번 ' + Math.round(LIVE.ms) + 'ms · 같은 바코드 연속 ' + LIVE.cnt + '장' + (LIVE.seen ? '(' + LIVE.seen.code + ')' : '') + ' · 자동 처리 ' + LIVE.hit + '번');
+    L.push('실시간: ' + LIVE.n + '번 확인 · 1번 ' + Math.round(LIVE.ms) + 'ms · 같은 바코드 ' + LIVE.cnt + '번' + (LIVE.seen ? '(' + LIVE.seen.code + ')' : '') + ' · 자동 처리 ' + LIVE.hit + '번');
     if (LOG.last != null || LOG.steps.length) {
       L.push('결과: ' + (LOG.last || '-') + (TM.catch ? ' · 걸린 시간 ' + sec(TM.catch) : '') + (TM.by ? ' · ' + TM.by : '') + (TM.shot ? ' · ' + TM.shot : ''));
       if (CAM.bpos) L.push('바코드 위치 x' + Math.round(CAM.bpos.x) + ' y' + Math.round(CAM.bpos.y) + ' 폭' + Math.round(CAM.bpos.w));
@@ -568,20 +568,24 @@ button,input{font-family:inherit}
     let G, B;
     try { const f = frameCanvas(); G = guideCanvas(f, 1300); if (!G) return next(300); G._src = '영상 ' + f.width + '×' + f.height;
       B = rowsOf(G, (PAD + 0.58) / (1 + 2 * PAD), (PAD + 1.06) / (1 + 2 * PAD)); } catch (e) { lerr('실시간', e); return next(500); }
-    const k = LIVE.n % 3, kind = k === 0 ? 'e2e' : k === 1 ? (CAM.nat ? 'nat' : 'e2e') : (window.ZXingWASM ? 'w' : 'e2e');
-    const p = kind === 'nat' ? CAM.nat.readPos(B) : kind === 'e2e' ? Promise.resolve(e2eRead(B)) : wasmRead(B, { tryHarder: false });
+    // v161b: 자체는 매번 · 자체가 못 읽은 차례에만 내장/예비를 번갈아 보조로
+    let kind = 'e2e', a0 = [];
+    try { a0 = e2eRead(B); } catch (e) { lerr('실시간 자체', e); }
+    LIVE.alt = (LIVE.alt || 0) + 1;
+    const p = a0.length ? Promise.resolve(a0) : (LIVE.alt % 2 && CAM.nat) ? (kind = 'nat', CAM.nat.readPos(B)) : window.ZXingWASM ? (kind = 'w', wasmRead(B, { tryHarder: false })) : Promise.resolve([]);
     p.catch(e => { lerr('실시간 ' + kind, e); return []; }).then(a => {
       LIVE.ms = LIVE.ms ? LIVE.ms * 0.8 + (performance.now() - t0) * 0.2 : performance.now() - t0;
       a = keep(G, a.map(x => Object.assign({}, x, { cy: x.cy + B._y0 })));
-      if (a.length !== 1) { if (a.length > 1) camToast('⚠ 바코드가 ' + a.length + '개 보여요 — 네모 안에 라벨 하나만', 'warn', 1500); LIVE.seen = null; LIVE.cnt = 0; return; }
+      if (LIVE.seen && Date.now() - LIVE.seen.t > 800) { LIVE.seen = null; LIVE.cnt = 0; }   // 0.8초 지나면 처음부터
+      if (a.length !== 1) { if (a.length > 1) { camToast('⚠ 바코드가 ' + a.length + '개 보여요 — 네모 안에 라벨 하나만', 'warn', 1500); LIVE.seen = null; LIVE.cnt = 0; } return; }   // 못 읽은 차례는 횟수 안 지움
       const x = a[0], code = norm(x.v);
       if (x.w < G.width * 0.4) { camToast('🔍 조금 더 가까이 — 라벨을 네모에 맞춰 주세요', 'info', 1200); LIVE.seen = null; LIVE.cnt = 0; return; }   // 라벨이 네모보다 작음 → 글자 칸이 안 맞음
       const same = LIVE.seen && LIVE.seen.code === code && Math.abs(LIVE.seen.cx - x.cx) < G.width * 0.06;
-      LIVE.seen = { code: code, cx: x.cx }; LIVE.cnt = same ? LIVE.cnt + 1 : 1;
-      if (LIVE.cnt < 2) return;   // 손이 멈춘 것 확인 (연속 2장 같은 자리)
+      LIVE.seen = { code: code, cx: x.cx, t: Date.now() }; LIVE.cnt = same ? LIVE.cnt + 1 : 1;
+      if (LIVE.cnt < 2) return;   // 손이 멈춘 것 확인 (0.8초 안에 같은 자리 2번)
       if (CAM.last[code] && Date.now() - CAM.last[code] < 5000) return;   // 방금 처리한 박스
       LIVE.hit++; LIVE.seen = null; LIVE.cnt = 0;
-      CAM.busy = true; LOG.steps = ['실시간 ' + (kind === 'e2e' ? '자체' : kind === 'nat' ? '내장' : '예비') + ' ' + B.width + '×' + B.height + ' 연속 2장']; LOG.last = null;
+      CAM.busy = true; LOG.steps = ['실시간 ' + (kind === 'e2e' ? '자체' : kind === 'nat' ? '내장' : '예비') + ' ' + B.width + '×' + B.height + ' · 0.8초 안에 2번']; LOG.last = null;
       TM.catch = 0; TM.by = '실시간 ' + (kind === 'e2e' ? '자체' : kind === 'nat' ? '내장' : '예비'); TM.shot = G._src; $('shotfail').hidden = true;
       return Promise.resolve(found({ c: G, a: [x], how: TM.by })).catch(er => lerr('실시간 처리', er)).then(() => { CAM.busy = false; CAM.img = null; dg(); });
     }).then(() => next(LIVE.cnt ? 90 : 180));
@@ -681,7 +685,7 @@ button,input{font-family:inherit}
   }
   function testBody() {
     const L = G.tres || [];
-    return '<div class="sm" style="margin:8px 0">라벨을 네모에 맞추고 <b>카메라 화면을 누르세요.</b> 여기서는 아무것도 저장되지 않습니다. 결과가 이상하면 화면을 캡처해서 보내 주세요.</div>' +
+    return '<div class="sm" style="margin:8px 0">라벨을 네모에 맞추고 <b>잠깐 멈추면 자동으로 읽어요.</b> 안 되면 화면을 누르세요. 여기서는 아무것도 저장되지 않습니다. 결과가 이상하면 화면을 캡처해서 보내 주세요.</div>' +
       (L.length ? L.map((r, i) => { const R = r.R || { toks: [], specs: [], qty: 0 }, ok = v => v ? '<b style="color:#166534">' + esc(v) + '</b>' : '<b style="color:#b91c1c">못 읽음</b>';
         return '<div class="tres' + (i ? '' : ' new') + '"><div style="font-weight:800;word-break:break-all">✓ ' + esc(r.code) + '</div>' +
           '<div class="sm">' + esc(r.shot || '') + ' · 바코드 찾기 ' + sec(r.find || 0) + (r.how ? ' (' + esc(r.how) + ')' : '') + ' · 글자 ' + sec(r.ocr) + '</div>' +

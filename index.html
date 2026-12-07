@@ -188,18 +188,18 @@ button,input{font-family:inherit}
     return CAM.ocrP;
   }
   function camHtml() {
-    return '<div class="cam" id="cam"><div class="off" id="camoff">카메라를 켜는 중…</div><span class="live" id="camlive" hidden>📸 누르면 찍기</span><div class="flash" id="camflash"></div><div class="hint" id="camhint">화면을 누르면 찍어요</div>' +
+    return '<div class="cam" id="cam"><div class="off" id="camoff">카메라를 켜는 중…</div><span class="live" id="camlive" hidden>● 실시간</span><div class="flash" id="camflash"></div><div class="hint" id="camhint">멈추면 자동으로 찍혀요 · 안 되면 화면을 누르세요</div>' +
       '<div class="tl"><button type="button" id="zoom" hidden>🔍 1x</button><button type="button" id="torch">🔦 조명</button><label>🖼 사진<input type="file" accept="image/*" multiple id="photos" hidden></label></div><div class="t" id="camt" hidden></div></div><div class="sfail" id="shotfail" hidden><span id="shotmsg"></span><button type="button" class="btn sm" id="shotsave">이 사진 저장</button></div><div class="dg" id="camdg"></div>' + chromeBar();
   }
   function camToast(m, k, ms) { const t = $('camt'); if (!t) { if (m) toast(String(m).replace(/<[^>]+>/g, ''), k === 'bad'); return; } clearTimeout(CAM.ctT); t.hidden = !m; t.className = 't' + (k ? ' ' + k : ''); t.innerHTML = m || ''; if (m && ms !== 0) CAM.ctT = setTimeout(() => { t.hidden = true; }, ms || 3500); }
   function camStart() {
     const box = $('cam'); if (!box) return;
-    if (CAM.st && CAM.vid) { attach(); return; }
+    if (CAM.st && CAM.vid) { attach(); clearTimeout(CAM.liveT); CAM.liveT = setTimeout(live, 300); return; }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camMsg('이 브라우저에서는 카메라를 쓸 수 없습니다. 크롬으로 열거나, 오른쪽 위 [🖼 사진]이나 아래 칸을 쓰세요.'); return; }
     navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }).then(st => {
       if (['scan', 'out', 'find', 'clean', 'test'].indexOf(G.view) < 0) { st.getTracks().forEach(t => t.stop()); return; }
       CAM.st = st; CAM.vid = document.createElement('video'); CAM.vid.setAttribute('playsinline', ''); CAM.vid.muted = true; CAM.vid.srcObject = st;
-      CAM.vid.play().catch(() => {}); attach(); CAM.on = true; camTune(); decoder().catch(() => {}); natDec();   // v160: 실시간 자동 인식 없음 · 화면을 누를 때만 찍어서 찾음
+      CAM.vid.play().catch(() => {}); attach(); CAM.on = true; camTune(); decoder().catch(() => {}); natDec(); setTimeout(live, 400);   // v161: 실시간(가볍게) + 화면을 누르면 꼼꼼히
     }).catch(e => camMsg('카메라를 켤 수 없습니다 (' + esc(e && e.name || e) + ').<br>주소창 왼쪽 자물쇠 → 권한 → 카메라 허용을 확인하세요.<br>안 되면 오른쪽 위 [🖼 사진]이나 아래 칸을 쓰세요.'));
   }
   // v159 카메라 조정: 자동 초점 계속 · 확대(1x/2x · 폰이 지원할 때만) · 고른 배율 기억
@@ -223,7 +223,7 @@ button,input{font-family:inherit}
   function tmBc(ms, who) { if (who === 'native') return; TM.bc = TM.n ? TM.bc * 0.8 + ms * 0.2 : ms; TM.n++; if (TM.n % 5 === 0) dg(); }
   function tmOcr(ms) { TM.ocr = ms; dg(); }
   const sec = ms => (ms / 1000).toFixed(ms < 1000 ? 2 : 1) + '초';
-  const SCAN_VER = 'scan v160c';
+  const SCAN_VER = 'scan v161';
   function dgText() {
     const v = CAM.vid, tr = CAM.st && CAM.st.getVideoTracks()[0], st = tr && tr.getSettings ? tr.getSettings() : {}, cap = CAM.cap || {}, ua = navigator.userAgent;
     const br = (/SamsungBrowser\/[\d.]+/.exec(ua) || /Chrome\/[\d.]+/.exec(ua) || /Firefox\/[\d.]+/.exec(ua) || [''])[0], dev = (/Android [\d.]+; ([^)]+)\)/.exec(ua) || [])[1] || (/Android [\d.]+/.exec(ua) || [''])[0];
@@ -233,6 +233,7 @@ button,input{font-family:inherit}
     L.push('카메라 ' + (v && v.videoWidth ? v.videoWidth + '×' + v.videoHeight : '꺼짐') + ' · 설정 ' + (st.width || '?') + '×' + (st.height || '?') + ' ' + (st.frameRate ? Math.round(st.frameRate) + 'fps' : '') + ' · 초점 ' + (st.focusMode || '?') + ' · 배율 ' + (st.zoom || CAM.zoom || 1) + (cap.zoom ? '(' + cap.zoom.min + '~' + cap.zoom.max + ')' : '(없음)') + ' · 사진기능 ' + (typeof window.ImageCapture === 'function' ? '있음' : '없음'));
     L.push('인식기 예비 ' + (window.ZXingWASM ? '준비됨' : CAM.dec ? CAM.dec.kind : '안 불러옴') + ' · 내장 ' + (CAM.nat ? '있음' : 'BarcodeDetector' in window ? '형식 없음' : '없음') + ' · 글자 ' + (CAM.ocrW ? '준비됨' : CAM.ocrP ? '불러오는 중' : '안 불러옴'));
     if (CAM.g && v && v.videoWidth) { const r = guideIn({ width: v.videoWidth, height: v.videoHeight }, 0); L.push('네모 화면 ' + [CAM.g.x, CAM.g.y, CAM.g.w, CAM.g.h].map(Math.round).join(',') + ' · 영상 ' + (r ? [r.x, r.y, r.w, r.h].map(Math.round).join(',') : '?') + ' · 상자 ' + ($('cam') ? $('cam').clientWidth + '×' + $('cam').clientHeight : '?')); }
+    L.push('실시간: ' + LIVE.n + '번 확인 · 1번 ' + Math.round(LIVE.ms) + 'ms · 같은 바코드 연속 ' + LIVE.cnt + '장' + (LIVE.seen ? '(' + LIVE.seen.code + ')' : '') + ' · 자동 처리 ' + LIVE.hit + '번');
     if (LOG.last != null || LOG.steps.length) {
       L.push('결과: ' + (LOG.last || '-') + (TM.catch ? ' · 걸린 시간 ' + sec(TM.catch) : '') + (TM.by ? ' · ' + TM.by : '') + (TM.shot ? ' · ' + TM.shot : ''));
       if (CAM.bpos) L.push('바코드 위치 x' + Math.round(CAM.bpos.x) + ' y' + Math.round(CAM.bpos.y) + ' 폭' + Math.round(CAM.bpos.w));
@@ -263,8 +264,8 @@ button,input{font-family:inherit}
     const o = $('camoff'); if (o) o.hidden = true; const lv = $('camlive'); if (lv) lv.hidden = false;
     setPause(CAM.pause);
   }
-  function camStop() { CAM.on = false; clearTimeout(CAM.loopT); if (CAM.st) { try { CAM.st.getTracks().forEach(t => t.stop()); } catch (e) { /* */ } } CAM.st = null; CAM.vid = null; }
-  function setPause(p) { if (p) CAM.since = 0; CAM.pause = !!p; const lv = $('camlive'); if (lv) { lv.className = 'live' + (p ? ' pause' : ''); lv.textContent = p ? '❚❚ 잠깐 멈춤' : '📸 누르면 찍기'; } }
+  function camStop() { CAM.on = false; clearTimeout(CAM.loopT); clearTimeout(CAM.liveT); if (CAM.st) { try { CAM.st.getTracks().forEach(t => t.stop()); } catch (e) { /* */ } } CAM.st = null; CAM.vid = null; }
+  function setPause(p) { if (p) CAM.since = 0; CAM.pause = !!p; const lv = $('camlive'); if (lv) { lv.className = 'live' + (p ? ' pause' : ''); lv.textContent = p ? '❚❚ 잠깐 멈춤' : '● 실시간'; } }
   /* v158 네모 = 라벨의 제조 NO ~ 바코드 끝 (가로 100mm : 세로 70mm) · 바코드·글자 모두 네모 안쪽만 읽음 */
   const G_RATIO = 0.7, G_PAD = 0.04;
   function guideLay() {
@@ -540,6 +541,12 @@ button,input{font-family:inherit}
       if (R.a.length > 1) { camToast(''); beep(false); LOG.last = '바코드 ' + R.a.length + '개: ' + R.a.map(x => x.v).join(', '); shotFail('⚠ 바코드가 ' + R.a.length + '개 보여요 — 네모 안에 라벨 하나만 들어오게 맞춰 주세요'); dg(); return; }
       const x = R.a[0];
       if (x.w && x.w < R.c.width * 0.25) { camToast(''); beep(false); LOG.last = '너무 작음 w=' + Math.round(x.w) + '/' + R.c.width; shotFail('🔍 라벨이 너무 작게 찍혔어요 — 조금 더 가까이 대고 눌러 주세요'); dg(); return; }
+      return found(R);
+    }).catch(er => { camToast(''); lerr('찍기', er); LOG.last = '오류'; shotFail('찍지 못했어요 — 다시 눌러 주세요'); }).then(() => { CAM.busy = false; CAM.img = null; CAM.since = 0; dg(); });
+  }
+  // 바코드를 찾은 뒤: 기울었으면 세우고 → 바코드 기준 글자 칸 → 처리 (누르기·실시간 같이)
+  function found(R) {
+      const x = R.a[0];
       let C = R.c; const tl = barTilt(C, x);
       if (tl) { const c2 = document.createElement('canvas'); c2.width = C.width; c2.height = C.height; const g2 = c2.getContext('2d', { willReadFrequently: true }); g2.fillStyle = '#fff'; g2.fillRect(0, 0, c2.width, c2.height);
         g2.translate(x.cx, x.cy); g2.rotate(-tl * Math.PI / 180); g2.translate(-x.cx, -x.cy); g2.drawImage(C, 0, 0); if (barExt(c2, x)) { C = c2; TM.by += ' · 기울기 ' + Math.round(tl) + '°'; } }
@@ -547,8 +554,37 @@ button,input{font-family:inherit}
       CAM.img = C; CAM.bpos = { x: x.cx, y: e ? e.cy : x.cy, w: x.w, c: e ? Math.max(0.5, Math.min(1.15, e.h / (13 * sMM))) : 0 };
       LOG.last = '찾음 ' + x.v + ' · 폭 ' + Math.round(x.w) + '/' + C.width + ' · 세로눌림 ' + (CAM.bpos.c ? CAM.bpos.c.toFixed(2) : '?') + (tl ? ' · 기울기 ' + tl.toFixed(1) + '°' : '');
       dg(); camToast('');
+      CAM.last[norm(x.v)] = Date.now();
       return Promise.resolve(onCode(norm(x.v), 'cam')).catch(er => lerr('처리', er));
-    }).catch(er => { camToast(''); lerr('찍기', er); LOG.last = '오류'; shotFail('찍지 못했어요 — 다시 눌러 주세요'); }).then(() => { CAM.busy = false; CAM.img = null; dg(); });
+  }
+  /* ---------- v161 실시간: 1초에 약 5번 바코드 띠만 가볍게 (자체 → 내장 → 예비 번갈아) · 같은 바코드가 같은 자리에서 연속 2장 + 라벨이 네모에 들어왔을 때만 ---------- */
+  const LIVE = { n: 0, ms: 0, seen: null, cnt: 0, hit: 0 };
+  function live() {
+    clearTimeout(CAM.liveT);
+    if (!CAM.on || !CAM.vid || window.__noLive) return;   // __noLive: 시험용(누르기만)
+    const next = ms => { if (CAM.on) CAM.liveT = setTimeout(live, ms); };
+    if (CAM.busy || CAM.pause || $('sh').classList.contains('on') || !CAM.vid.videoWidth || document.visibilityState !== 'visible') { LIVE.seen = null; LIVE.cnt = 0; return next(300); }
+    const t0 = performance.now(); LIVE.n++;
+    let G, B;
+    try { const f = frameCanvas(); G = guideCanvas(f, 1300); if (!G) return next(300); G._src = '영상 ' + f.width + '×' + f.height;
+      B = rowsOf(G, (PAD + 0.58) / (1 + 2 * PAD), (PAD + 1.06) / (1 + 2 * PAD)); } catch (e) { lerr('실시간', e); return next(500); }
+    const k = LIVE.n % 3, kind = k === 0 ? 'e2e' : k === 1 ? (CAM.nat ? 'nat' : 'e2e') : (window.ZXingWASM ? 'w' : 'e2e');
+    const p = kind === 'nat' ? CAM.nat.readPos(B) : kind === 'e2e' ? Promise.resolve(e2eRead(B)) : wasmRead(B, { tryHarder: false });
+    p.catch(e => { lerr('실시간 ' + kind, e); return []; }).then(a => {
+      LIVE.ms = LIVE.ms ? LIVE.ms * 0.8 + (performance.now() - t0) * 0.2 : performance.now() - t0;
+      a = keep(G, a.map(x => Object.assign({}, x, { cy: x.cy + B._y0 })));
+      if (a.length !== 1) { if (a.length > 1) camToast('⚠ 바코드가 ' + a.length + '개 보여요 — 네모 안에 라벨 하나만', 'warn', 1500); LIVE.seen = null; LIVE.cnt = 0; return; }
+      const x = a[0], code = norm(x.v);
+      if (x.w < G.width * 0.4) { camToast('🔍 조금 더 가까이 — 라벨을 네모에 맞춰 주세요', 'info', 1200); LIVE.seen = null; LIVE.cnt = 0; return; }   // 라벨이 네모보다 작음 → 글자 칸이 안 맞음
+      const same = LIVE.seen && LIVE.seen.code === code && Math.abs(LIVE.seen.cx - x.cx) < G.width * 0.06;
+      LIVE.seen = { code: code, cx: x.cx }; LIVE.cnt = same ? LIVE.cnt + 1 : 1;
+      if (LIVE.cnt < 2) return;   // 손이 멈춘 것 확인 (연속 2장 같은 자리)
+      if (CAM.last[code] && Date.now() - CAM.last[code] < 5000) return;   // 방금 처리한 박스
+      LIVE.hit++; LIVE.seen = null; LIVE.cnt = 0;
+      CAM.busy = true; LOG.steps = ['실시간 ' + (kind === 'e2e' ? '자체' : kind === 'nat' ? '내장' : '예비') + ' ' + B.width + '×' + B.height + ' 연속 2장']; LOG.last = null;
+      TM.catch = 0; TM.by = '실시간 ' + (kind === 'e2e' ? '자체' : kind === 'nat' ? '내장' : '예비'); TM.shot = G._src; $('shotfail').hidden = true;
+      return Promise.resolve(found({ c: G, a: [x], how: TM.by })).catch(er => lerr('실시간 처리', er)).then(() => { CAM.busy = false; CAM.img = null; dg(); });
+    }).then(() => next(LIVE.cnt ? 90 : 180));
   }
   function shotFail(m) { const b = $('shotfail'); if (!b) return; $('shotmsg').textContent = m; b.hidden = false; $('shotsave').hidden = !CAM.lastShot; }
   function shotSave() {

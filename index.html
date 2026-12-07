@@ -157,15 +157,19 @@ button,input{font-family:inherit}
       // v158 위치까지: 네모 가장자리에 살짝 걸친 옆 박스 바코드는 빼려고
       readPos: (cv, hard) => window.ZXingWASM.readBarcodes(cv.getContext('2d').getImageData(0, 0, cv.width, cv.height), { tryHarder: !!hard, tryRotate: false, tryInvert: false, formats: ['Code128'], maxNumberOfSymbols: 3 }).then(a => (a || []).filter(x => x.isValid !== false && x.text).map(x => { const q = x.position || {}, P = [q.topLeft, q.topRight, q.bottomLeft, q.bottomRight].filter(Boolean);
         return { v: x.text, cx: P.length ? P.reduce((t, z) => t + z.x, 0) / P.length : cv.width / 2, cy: P.length ? P.reduce((t, z) => t + z.y, 0) / P.length : cv.height / 2, w: P.length ? Math.max.apply(null, P.map(z => z.x)) - Math.min.apply(null, P.map(z => z.x)) : cv.width }; })) }));
-    if ('BarcodeDetector' in window) {
-      return Promise.resolve(window.BarcodeDetector.getSupportedFormats ? window.BarcodeDetector.getSupportedFormats() : ['code_128']).then(f => {
-        if (f.indexOf('code_128') < 0) throw new Error('no');
+    // v159(나): 예비 인식기(zxing)가 기본 · 내장 인식기(크롬 BarcodeDetector)는 보조로 사이사이 (내장이 못 읽는 라벨이 있음)
+    natDec();
+    return wasm().catch(() => CAM.natP.then(n => { if (!n) throw new Error('바코드 인식기를 불러오지 못했습니다.'); return (CAM.dec = n); }));
+  }
+  function natDec() {
+    if (CAM.natP) return CAM.natP;
+    CAM.natP = !('BarcodeDetector' in window) ? Promise.resolve(null) : Promise.resolve(window.BarcodeDetector.getSupportedFormats ? window.BarcodeDetector.getSupportedFormats() : ['code_128']).then(f => {
+        if (f.indexOf('code_128') < 0) return null;
         const d = new window.BarcodeDetector({ formats: ['code_128', 'code_39', 'ean_13'].filter(x => f.indexOf(x) >= 0) });
-        return (CAM.dec = { kind: 'native', read: src => d.detect(src).then(a => a.map(x => x.rawValue).filter(Boolean)),
+        return (CAM.nat = { kind: 'native', read: src => d.detect(src).then(a => a.map(x => x.rawValue).filter(Boolean)),
           readPos: src => d.detect(src).then(a => a.filter(x => x.rawValue).map(x => { const b = x.boundingBox || {}; return { v: x.rawValue, cx: (b.x || 0) + (b.width || 0) / 2, cy: (b.y || 0) + (b.height || 0) / 2, w: b.width || 0 }; })) });
-      }).catch(() => wasm());
-    }
-    return wasm();
+      }).catch(() => null);
+    return CAM.natP;
   }
   function ocr() {
     if (CAM.ocrP) return CAM.ocrP;
@@ -207,19 +211,19 @@ button,input{font-family:inherit}
   }
   // v159 진단 표시: 인식기 · 해상도 · 초점 · 배율 · 바코드 1회 · 잡기까지 · 글자
   const TM = { bc: 0, n: 0, catch: 0, ocr: 0 };
-  function tmBc(ms) { TM.bc = TM.n ? TM.bc * 0.8 + ms * 0.2 : ms; TM.n++; if (TM.n % 5 === 0) dg(); }
+  function tmBc(ms, who) { if (who === 'native') return; TM.bc = TM.n ? TM.bc * 0.8 + ms * 0.2 : ms; TM.n++; if (TM.n % 5 === 0) dg(); }
   function tmOcr(ms) { TM.ocr = ms; dg(); }
   const sec = ms => (ms / 1000).toFixed(ms < 1000 ? 2 : 1) + '초';
   function dg() {
     const el = $('camdg'); if (!el) return; const v = CAM.vid, tr = CAM.st && CAM.st.getVideoTracks()[0], st = tr && tr.getSettings ? tr.getSettings() : {};
-    el.textContent = [CAM.dec ? (CAM.dec.kind === 'native' ? '내장 인식' : '예비 인식') : '인식기 준비 중', v && v.videoWidth ? v.videoWidth + '×' + v.videoHeight : '',
+    el.textContent = [CAM.dec ? (CAM.dec.kind === 'wasm' ? '예비' + (CAM.nat ? '+내장' : '') + ' 인식' : '내장 인식') : '인식기 준비 중', v && v.videoWidth ? v.videoWidth + '×' + v.videoHeight : '',
       st.focusMode ? '초점 ' + (st.focusMode === 'continuous' ? '자동' : st.focusMode) : '', (CAM.zoom || st.zoom || 1) > 1 ? (Math.round((CAM.zoom || st.zoom) * 10) / 10) + 'x' : '',
-      TM.n ? '바코드 1회 ' + Math.round(TM.bc) + 'ms' : '', TM.catch ? '잡기 ' + sec(TM.catch) : '', TM.ocr ? '글자 ' + sec(TM.ocr) : ''].filter(Boolean).join(' · ');
+      TM.n ? '바코드 1회 ' + Math.round(TM.bc) + 'ms' : '', TM.catch ? '잡기 ' + sec(TM.catch) + (TM.by ? ' (' + (TM.by === 'native' ? '내장' : '예비') + ')' : '') : '', TM.ocr ? '글자 ' + sec(TM.ocr) : ''].filter(Boolean).join(' · ');
     const cb = $('chromebar'); if (cb) cb.hidden = !needChrome();
   }
   // 삼성 인터넷 등 내장 바코드 인식기가 없으면 크롬으로 열기 안내 (로그인 정보를 그대로 넘김 · 크롬에서 바로 주소창에서 지움)
   const isAndroid = /Android/i.test(navigator.userAgent), isChrome = /Chrome\//.test(navigator.userAgent) && !/SamsungBrowser|EdgA|OPR|Whale|NAVER/i.test(navigator.userAgent);
-  const needChrome = () => isAndroid && !isChrome && !!CAM.dec && CAM.dec.kind !== 'native';
+  const needChrome = () => false;   // v159(나): 예비 인식기가 기본이라 브라우저 상관없음 → 크롬 안내 안 띄움 (크롬으로 열린 주소 ?h= 는 계속 받음)
   function chromeBar() { return '<div class="cbar" id="chromebar"' + (needChrome() ? '' : ' hidden') + '>⚡ 크롬에서 열면 바코드를 훨씬 빨리 읽어요 <button type="button" class="btn sm pri" id="tochrome">크롬으로 열기</button></div>'; }
   function toChrome() {
     const h = new URLSearchParams({ a: C.app, t: C.tk, u: C.user, e: String(C.exp || ''), v: G.view || '', b: G.b || '' }).toString();
@@ -281,11 +285,14 @@ button,input{font-family:inherit}
     if (!CAM.on || !CAM.vid) return;
     if (CAM.pause || $('sh').classList.contains('on')) { CAM.loopT = setTimeout(loop, 300); return; }
     let t0 = 0;
-    decoder().then(d => { // v159: 네모 아래쪽 바코드 띠만, 원래 해상도로 → 인식기에게는 바코드가 사진을 꽉 채움 (가까이 댄 것과 같음)
+    let who = '';
+    CAM.n = (CAM.n || 0) + 1;
+    (CAM.nat && (CAM.n % 3 === 0 || !CAM.dec) ? Promise.resolve(CAM.nat) : decoder()).then(d => { // v159: 네모 아래쪽 바코드 띠만, 원래 해상도로 → 인식기에게는 바코드가 사진을 꽉 채움 (가까이 댄 것과 같음)
+        who = d.kind;
         const src = region(BAND[0], BAND[1], BAND[2], BAND[3], d.kind === 'native' ? 1600 : 1000); if (!src) return [];
-        t0 = performance.now(); CAM.n = (CAM.n || 0) + 1;
+        t0 = performance.now();
         // 좌우 가장자리(5%)에 가운데가 있는 바코드 = 옆 박스 라벨이 살짝 걸친 것 → 무시
-        return d.readPos(src, CAM.n % 4 === 0).then(a => { tmBc(performance.now() - t0); const yMax = src.height * (1.0 - BAND[1]) / (BAND[3] - BAND[1]);   // 가운데가 네모 아래 선보다 밑 = 아래 박스 라벨
+        return d.readPos(src, CAM.n % 8 === 1).then(a => { tmBc(performance.now() - t0, who); const yMax = src.height * (1.0 - BAND[1]) / (BAND[3] - BAND[1]);   // 가운데가 네모 아래 선보다 밑 = 아래 박스 라벨
           a = a.filter(x => x.cx >= src.width * 0.05 && x.cx <= src.width * 0.95 && x.cy <= yMax);
           // 라벨 바코드는 네모 폭의 약 90% → 너무 작으면 라벨이 네모보다 작게(멀리) 보이는 것 → 글자 칸이 안 맞으니 붙이지 않음
           if (a.length === 1 && a[0].w && a[0].w < src.width * 0.5) { camToast('🔍 라벨을 네모에 꽉 차게 맞춰 주세요 (조금 더 가까이)', 'info', 1500); return []; }
@@ -295,8 +302,8 @@ button,input{font-family:inherit}
         if (codes.length > 1) { camToast('⚠ 바코드가 ' + codes.length + '개 보여요 — 네모 안에 라벨 하나만 들어오게 맞춰 주세요', 'warn', 2500); return; }   // 「라벨 두 장」은 바코드 개수로만 판단
         const c = codes[0];
         if (!c && !CAM.since) CAM.since = Date.now();
-        if (c && !(CAM.last[c] && Date.now() - CAM.last[c] < 4000)) { CAM.last[c] = Date.now(); if (CAM.since) { TM.catch = Date.now() - CAM.since; CAM.since = 0; dg(); } return onCode(c, 'cam'); }
-      }).catch(() => {}).then(() => { if (CAM.on) CAM.loopT = setTimeout(loop, CAM.dec && CAM.dec.kind === 'native' ? 60 : 80); });
+        if (c && !(CAM.last[c] && Date.now() - CAM.last[c] < 4000)) { CAM.last[c] = Date.now(); TM.by = who; if (CAM.since) { TM.catch = Date.now() - CAM.since; CAM.since = 0; } dg(); return onCode(c, 'cam'); }
+      }).catch(() => {}).then(() => { if (CAM.on) CAM.loopT = setTimeout(loop, 60); });
   }
   // 사진 (예비): 폰 카메라 앱 · 갤러리
   function imgOf(file) { return new Promise((res, rej) => { const url = URL.createObjectURL(file), im = new Image(); im.onload = () => { const k = Math.min(1, 3000 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url); res(cv); }; im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('사진을 열 수 없습니다.')); }; im.src = url; }); }

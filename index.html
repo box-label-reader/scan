@@ -20,7 +20,7 @@ button,input{font-family:inherit}
 .top .u + .x{margin-left:6px}
 .cam{position:relative;height:50vh;max-height:440px;min-height:240px;background:#111;flex:none;overflow:hidden}
 .cam video{width:100%;height:100%;object-fit:cover;display:block}
-.dg{flex:none;margin:4px 10px 0;font:11px/1.35 ui-monospace,Menlo,monospace;color:#475569;background:#f1f5f9;border-radius:6px;padding:3px 8px}.dg:empty{display:none}
+.dg{flex:none;margin:4px 10px 0;font:10.5px/1.4 ui-monospace,Menlo,monospace;color:#334155;background:#f1f5f9;border-radius:6px;padding:4px 8px;max-height:30vh;overflow:auto}.dg:empty{display:none}.dg .dgt{white-space:pre-wrap;word-break:break-all}.dg .btn{margin-top:4px}
 .cbar{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:6px 10px 0;padding:8px 10px;border-radius:10px;background:#fef3c7;border:1px solid #f59e0b;font-size:13px;font-weight:700;color:#92400e}.cbar[hidden]{display:none}
 .cam .g{position:absolute;left:7%;top:10%;width:86%;height:80%;border:3px solid rgba(255,255,255,.95);border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.45);pointer-events:none}
 .cam .g .gl{position:absolute;left:8px;font-size:11px;font-weight:800;color:#fff;background:rgba(0,0,0,.55);border-radius:6px;padding:1px 6px;white-space:nowrap}
@@ -223,11 +223,28 @@ button,input{font-family:inherit}
   function tmBc(ms, who) { if (who === 'native') return; TM.bc = TM.n ? TM.bc * 0.8 + ms * 0.2 : ms; TM.n++; if (TM.n % 5 === 0) dg(); }
   function tmOcr(ms) { TM.ocr = ms; dg(); }
   const sec = ms => (ms / 1000).toFixed(ms < 1000 ? 2 : 1) + '초';
+  const SCAN_VER = 'scan v160b';
+  function dgText() {
+    const v = CAM.vid, tr = CAM.st && CAM.st.getVideoTracks()[0], st = tr && tr.getSettings ? tr.getSettings() : {}, cap = CAM.cap || {}, ua = navigator.userAgent;
+    const br = (/SamsungBrowser\/[\d.]+/.exec(ua) || /Chrome\/[\d.]+/.exec(ua) || /Firefox\/[\d.]+/.exec(ua) || [''])[0], dev = (/Android [\d.]+; ([^)]+)\)/.exec(ua) || [])[1] || (/Android [\d.]+/.exec(ua) || [''])[0];
+    const mem = performance.memory ? ' · JS메모리 ' + Math.round(performance.memory.usedJSHeapSize / 1048576) + '/' + Math.round(performance.memory.jsHeapSizeLimit / 1048576) + 'MB' : '';
+    const L = [];
+    L.push(SCAN_VER + ' · ' + br + ' · ' + dev + ' · 화면 ' + innerWidth + '×' + innerHeight + ' @' + (devicePixelRatio || 1) + mem);
+    L.push('카메라 ' + (v && v.videoWidth ? v.videoWidth + '×' + v.videoHeight : '꺼짐') + ' · 설정 ' + (st.width || '?') + '×' + (st.height || '?') + ' ' + (st.frameRate ? Math.round(st.frameRate) + 'fps' : '') + ' · 초점 ' + (st.focusMode || '?') + ' · 배율 ' + (st.zoom || CAM.zoom || 1) + (cap.zoom ? '(' + cap.zoom.min + '~' + cap.zoom.max + ')' : '(없음)') + ' · 사진기능 ' + (typeof window.ImageCapture === 'function' ? '있음' : '없음'));
+    L.push('인식기 예비 ' + (window.ZXingWASM ? '준비됨' : CAM.dec ? CAM.dec.kind : '안 불러옴') + ' · 내장 ' + (CAM.nat ? '있음' : 'BarcodeDetector' in window ? '형식 없음' : '없음') + ' · 글자 ' + (CAM.ocrW ? '준비됨' : CAM.ocrP ? '불러오는 중' : '안 불러옴'));
+    if (CAM.g && v && v.videoWidth) { const r = guideIn({ width: v.videoWidth, height: v.videoHeight }, 0); L.push('네모 화면 ' + [CAM.g.x, CAM.g.y, CAM.g.w, CAM.g.h].map(Math.round).join(',') + ' · 영상 ' + (r ? [r.x, r.y, r.w, r.h].map(Math.round).join(',') : '?') + ' · 상자 ' + ($('cam') ? $('cam').clientWidth + '×' + $('cam').clientHeight : '?')); }
+    if (LOG.last != null || LOG.steps.length) {
+      L.push('결과: ' + (LOG.last || '-') + (TM.catch ? ' · 걸린 시간 ' + sec(TM.catch) : '') + (TM.by ? ' · ' + TM.by : '') + (TM.shot ? ' · ' + TM.shot : ''));
+      if (CAM.bpos) L.push('바코드 위치 x' + Math.round(CAM.bpos.x) + ' y' + Math.round(CAM.bpos.y) + ' 폭' + Math.round(CAM.bpos.w));
+      if (TM.ocr) L.push('글자 ' + sec(TM.ocr) + (CAM.ocrTxt ? ' · NO「' + String(CAM.ocrTxt.no || '').replace(/\s+/g, ' ').trim().slice(0, 40) + '」 규격「' + String(CAM.ocrTxt.spec || '').replace(/\s+/g, ' ').trim().slice(0, 40) + '」 수량「' + String(CAM.ocrTxt.qty || '').replace(/\s+/g, ' ').trim() + '」' : ''));
+      L.push('단계: ' + LOG.steps.join(' | '));
+    }
+    if (LOG.errs.length) L.push('오류: ' + LOG.errs.join(' | '));
+    return L.join('\n');
+  }
   function dg() {
-    const el = $('camdg'); if (!el) return; const v = CAM.vid, tr = CAM.st && CAM.st.getVideoTracks()[0], st = tr && tr.getSettings ? tr.getSettings() : {};
-    el.textContent = [CAM.dec ? (CAM.dec.kind === 'wasm' ? '예비' + (CAM.nat ? '+내장' : '') + ' 인식' : '내장 인식') : '인식기 준비 중', v && v.videoWidth ? v.videoWidth + '×' + v.videoHeight : '',
-      st.focusMode ? '초점 ' + (st.focusMode === 'continuous' ? '자동' : st.focusMode) : '', (CAM.zoom || st.zoom || 1) > 1 ? (Math.round((CAM.zoom || st.zoom) * 10) / 10) + 'x' : '',
-      TM.shot || '', TM.catch ? '찾기 ' + sec(TM.catch) + (TM.by ? ' (' + TM.by + ')' : '') : '', TM.ocr ? '글자 ' + sec(TM.ocr) : ''].filter(Boolean).join(' · ');
+    const el = $('camdg'); if (!el) return;
+    el.innerHTML = '<div class="dgt">' + esc(dgText()) + '</div><button type="button" class="btn sm" id="dgcopy">진단 복사</button>';
     const cb = $('chromebar'); if (cb) cb.hidden = !needChrome();
   }
   // 삼성 인터넷 등 내장 바코드 인식기가 없으면 크롬으로 열기 안내 (로그인 정보를 그대로 넘김 · 크롬에서 바로 주소창에서 지움)
@@ -388,44 +405,87 @@ button,input{font-family:inherit}
   }
   function wasmRead(c, opt) { return window.ZXingWASM.readBarcodes(c.getContext('2d').getImageData(0, 0, c.width, c.height), Object.assign({ tryHarder: true, tryRotate: false, tryInvert: false, formats: ['Code128'], maxNumberOfSymbols: 4 }, opt || {})).then(a => (a || []).filter(x => x.isValid !== false && x.text).map(x => { const q = x.position || {}, P = [q.topLeft, q.topRight, q.bottomLeft, q.bottomRight].filter(Boolean);
     return { v: x.text, cx: P.reduce((t, z) => t + z.x, 0) / (P.length || 1), cy: P.reduce((t, z) => t + z.y, 0) / (P.length || 1), w: P.length ? Math.max.apply(null, P.map(z => z.x)) - Math.min.apply(null, P.map(z => z.x)) : 0 }; })); }
-  // 꼼꼼히 찾기: 내장(있으면) → 예비 × (원래 크기, 작게) × (0°, ±5°, ±10°) × (밝기 방식 2가지) — 찾는 즉시 멈춤
-  function shotFind(img) {
-    const PAD = 0.22, r = guideIn(img, PAD); if (!r || r.w < 40) return Promise.resolve(null);   // 네모보다 넉넉히 (기울어진 라벨의 모서리·제조 NO 까지)
-    const tries = []; [2200, 1300].forEach(mw => [0, -5, 5, -10, 10].forEach(d => tries.push({ mw: mw, d: d, b: 'LocalAverage' })));
-    tries.splice(2, 0, { mw: 2200, d: 0, b: 'GlobalHistogram' }); tries.push({ mw: 1700, d: 0, b: 'GlobalHistogram' }, { mw: 900, d: 0, b: 'LocalAverage' });
-    const t0 = performance.now(); let i = 0;
-    const done = (c, a, how) => { const inner = PAD / (1 + 2 * PAD);   // 네모 밖 여유에 가운데가 있는 바코드 = 옆 박스 → 뺌
-      const A = a.filter(x => x.cx >= c.width * inner && x.cx <= c.width * (1 - inner) && x.cy >= c.height * inner && x.cy <= c.height * (1 - inner)).filter((x, k, s0) => s0.findIndex(y => norm(y.v) === norm(x.v)) === k);
-      return A.length ? { c: c, a: A, how: how, ms: performance.now() - t0 } : null; };
-    const nat = () => { if (!CAM.nat) return Promise.resolve(null); const c = cropRot(img, r, 2200, 0); return CAM.nat.readPos(c).then(a => done(c, a, '내장')).catch(() => null); };
-    const step = () => { if (i >= tries.length || performance.now() - t0 > 4000) return null; const t = tries[i++], c = cropRot(img, r, t.mw, t.d);
-      return wasmRead(c, { binarizer: t.b }).then(a => done(c, a, '예비' + (t.d ? ' ' + (t.d > 0 ? '+' : '') + t.d + '°' : '') + (t.b !== 'LocalAverage' ? ' 밝기2' : ''))).catch(() => null).then(x => x || step()); };
-    return decoder().then(() => nat()).then(x => x || (window.ZXingWASM ? step() : null));
+  // v160b 찍기 단계 기록 (진단 줄에 전부 보여 줌)
+  const LOG = { steps: [], errs: [] };
+  function lg(st) { LOG.steps.push(st); if (LOG.steps.length > 40) LOG.steps.shift(); }
+  function lerr(where, e) { LOG.errs.push(where + ': ' + String(e && (e.message || e.name) || e).slice(0, 120)); if (LOG.errs.length > 8) LOG.errs.shift(); }
+  window.addEventListener('error', e => lerr('페이지', e.message || e.error));
+  window.addEventListener('unhandledrejection', e => lerr('약속', e.reason));
+  const PAD = 0.22, GIN = PAD / (1 + 2 * PAD);   // 네모 둘레 여유 · 그 여유 안쪽 비율
+  function frameCanvas() { const v = CAM.vid, c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0); c._src = '영상'; return c; }
+  function rowsOf(c, f0, f1) { const y0 = Math.max(0, Math.round(c.height * f0)), y1 = Math.min(c.height, Math.round(c.height * f1)), o = document.createElement('canvas'); o.width = c.width; o.height = y1 - y0; o.getContext('2d').drawImage(c, 0, y0, c.width, o.height, 0, 0, c.width, o.height); o._y0 = y0; return o; }
+  // 한 번 찾기 (오류도 기록)
+  function tryRead(kind, c, opt, label) {
+    const t0 = performance.now();
+    const p = kind === 'nat' ? CAM.nat.readPos(c) : wasmRead(c, opt);
+    return p.then(a => { lg(label + ' ' + c.width + '×' + c.height + ' → ' + (a.length ? a.length + '개' : '없음') + ' ' + Math.round(performance.now() - t0) + 'ms'); return a; })
+      .catch(e => { lg(label + ' ' + c.width + '×' + c.height + ' → 오류'); lerr(label, e); return []; });
+  }
+  // 바코드 후보 고르기: 네모 밖 여유에 가운데가 있는 것(옆 박스)은 뺌 · 같은 값은 하나로
+  function keep(c, a) { return a.filter(x => x.cx >= c.width * GIN && x.cx <= c.width * (1 - GIN) && x.cy >= c.height * GIN && x.cy <= c.height * (1 - GIN)).filter((x, k, s0) => s0.findIndex(y => norm(y.v) === norm(x.v)) === k); }
+  function guideCanvas(img, maxW, deg) { const r = guideIn(img, PAD); if (!r || r.w < 40) return null; return cropRot(img, r, maxW, deg || 0); }
+  // 1) 영상 5장(누른 손 흔들림 피하려고 0.1~0.6초) — 바코드 띠만 빠르게 → 네모 전체 빠르게 · 내장도
+  // 2) 마지막 장면으로 기울기·밝기 바꿔 꼼꼼히  3) 고화질 사진을 줄여서(가로 1600) 꼼꼼히
+  function shotFind() {
+    const t0 = performance.now(), band0 = (PAD + 0.58) / (1 + 2 * PAD), band1 = (PAD + 1.06) / (1 + 2 * PAD);
+    let lastG = null, n = 0;
+    const frameStep = () => new Promise(r => setTimeout(r, n === 0 ? 100 : 120)).then(() => {
+      n++; const f = frameCanvas(), G = guideCanvas(f, 1300); if (!G) { lg('영상' + n + ' 네모 위치 없음'); return null; } lastG = G; G._src = '영상 ' + f.width + '×' + f.height;
+      const B = rowsOf(G, band0, band1);
+      const viaBand = a => a.map(x => Object.assign({}, x, { cy: x.cy + B._y0 }));
+      return (CAM.nat ? tryRead('nat', B, null, '영상' + n + ' 띠 내장') : Promise.resolve([])).then(a => a.length ? viaBand(a) : tryRead('w', B, { tryHarder: false }, '영상' + n + ' 띠 예비').then(viaBand))
+        .then(a => { a = keep(G, a); if (a.length) return { c: G, a: a, how: '영상' + n + ' 띠' }; return tryRead('w', G, { tryHarder: false }, '영상' + n + ' 네모').then(a2 => { a2 = keep(G, a2); return a2.length ? { c: G, a: a2, how: '영상' + n + ' 네모' } : null; }); });
+    });
+    let p = Promise.resolve(null);
+    for (let k = 0; k < 5; k++) p = p.then(x => x || frameStep());
+    // 2) 꼼꼼히 (마지막 영상 장면)
+    p = p.then(x => { if (x || !lastG) return x; const f = frameCanvas(), base = guideIn(f, PAD); if (!base) return null;
+      let q = Promise.resolve(null);
+      [[0, 'GlobalHistogram'], [-5, 'LocalAverage'], [5, 'LocalAverage'], [-10, 'LocalAverage'], [10, 'LocalAverage'], [0, 'LocalAverage']].forEach(([d, b]) => { q = q.then(y => { if (y) return y; const c = cropRot(f, base, 1300, d); c._src = '영상 ' + f.width + '×' + f.height;
+        return tryRead('w', c, { tryHarder: true, binarizer: b }, '꼼꼼 ' + (d ? (d > 0 ? '+' : '') + d + '°' : '0°') + (b === 'GlobalHistogram' ? ' 밝기2' : '')).then(a => { a = keep(c, a); return a.length ? { c: c, a: a, how: '꼼꼼 ' + d + '°' } : null; }); }); });
+      return q; });
+    // 3) 고화질 사진 (줄여서)
+    p = p.then(x => { if (x) return x; if (performance.now() - t0 > 6000) { lg('시간 초과 → 사진 건너뜀'); return null; }
+      return photo().then(ph => { if (!ph) return null; CAM.lastShot = ph; const r = guideIn(ph, PAD); if (!r) { lg('사진 네모 위치 없음'); return null; }
+        let q = Promise.resolve(null);
+        [[0, 'LocalAverage'], [0, 'GlobalHistogram'], [-5, 'LocalAverage'], [5, 'LocalAverage']].forEach(([d, b]) => { q = q.then(y => { if (y) return y; const c = cropRot(ph, r, 1600, d); c._src = '사진 ' + ph.width + '×' + ph.height;
+          return tryRead('w', c, { tryHarder: true, binarizer: b }, '사진 ' + (d ? (d > 0 ? '+' : '') + d + '°' : '0°') + (b === 'GlobalHistogram' ? ' 밝기2' : '')).then(a => { a = keep(c, a); return a.length ? { c: c, a: a, how: '사진 ' + d + '°' } : null; }); }); });
+        return q; }); });
+    return p.then(x => { if (x) x.ms = performance.now() - t0; return x; });
+  }
+  function photo() {
+    const tr = CAM.st && CAM.st.getVideoTracks()[0], v = CAM.vid, t0 = performance.now();
+    if (!tr || typeof window.ImageCapture !== 'function') { lg('사진 기능 없음'); return Promise.resolve(null); }
+    let ic; try { ic = new window.ImageCapture(tr); } catch (e) { lerr('사진', e); return Promise.resolve(null); }
+    return Promise.race([ic.takePhoto().then(b => createImageBitmap(b)), new Promise(r => setTimeout(() => r('timeout'), 3000))]).then(bm => {
+      if (bm === 'timeout') { lg('사진 3초 초과'); return null; }
+      lg('사진 ' + bm.width + '×' + bm.height + ' ' + Math.round(performance.now() - t0) + 'ms');
+      if ((bm.width > bm.height) !== (v.videoWidth > v.videoHeight)) { lg('사진 방향이 영상과 다름 → 안 씀'); return null; }
+      const c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height; c.getContext('2d').drawImage(bm, 0, 0); return c;
+    }).catch(e => { lerr('사진', e); return null; });
   }
   function shoot() {
     if (CAM.busy || !CAM.on || !CAM.vid || !CAM.vid.videoWidth || $('sh').classList.contains('on')) return;
-    CAM.busy = true; const t0 = performance.now();
+    CAM.busy = true; const t0 = performance.now(); LOG.steps = []; LOG.last = null;
     const f = $('camflash'); if (f) { f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
     try { navigator.vibrate && navigator.vibrate(30); } catch (e) { /* */ }
-    $('shotfail').hidden = true; camToast('찾는 중…', 'info', 0);
-    shotImage().then(img => { CAM.lastShot = img; return shotFind(img).then(R => ({ img: img, R: R })); }).then(o => {
-      const R = o.R; TM.shot = o.img._src + ' ' + o.img.width + '×' + o.img.height; TM.catch = performance.now() - t0; TM.by = R ? R.how : '';
-      if (!R) { camToast(''); beep(false); shotFail('바코드를 못 찾았어요 — 라벨을 네모에 맞추고 다시 눌러 주세요'); dg(); return; }
-      if (R.a.length > 1) { camToast(''); beep(false); shotFail('⚠ 바코드가 ' + R.a.length + '개 보여요 — 네모 안에 라벨 하나만 들어오게 맞춰 주세요'); dg(); return; }
+    $('shotfail').hidden = true; camToast('찾는 중…', 'info', 0); CAM.lastShot = null;
+    decoder().catch(e => { lerr('예비 인식기 불러오기', e); return null; }).then(() => shotFind()).then(R => {
+      TM.catch = performance.now() - t0; TM.by = R ? R.how : ''; TM.shot = R ? R.c._src : '';
+      if (!CAM.lastShot) try { CAM.lastShot = frameCanvas(); } catch (e) { /* */ }
+      if (!R) { camToast(''); beep(false); LOG.last = '못 찾음'; shotFail('바코드를 못 찾았어요 — 라벨을 네모에 맞추고 다시 눌러 주세요'); dg(); return; }
+      if (R.a.length > 1) { camToast(''); beep(false); LOG.last = '바코드 ' + R.a.length + '개: ' + R.a.map(x => x.v).join(', '); shotFail('⚠ 바코드가 ' + R.a.length + '개 보여요 — 네모 안에 라벨 하나만 들어오게 맞춰 주세요'); dg(); return; }
       const x = R.a[0];
-      if (x.w && x.w < R.c.width * 0.3) { camToast(''); beep(false); shotFail('🔍 라벨이 너무 작게 찍혔어요 — 조금 더 가까이 대고 눌러 주세요'); dg(); return; }
+      if (x.w && x.w < R.c.width * 0.25) { camToast(''); beep(false); LOG.last = '너무 작음 w=' + Math.round(x.w) + '/' + R.c.width; shotFail('🔍 라벨이 너무 작게 찍혔어요 — 조금 더 가까이 대고 눌러 주세요'); dg(); return; }
       let C = R.c; const tl = barTilt(C, x);
-      if (tl) {   // 기울어진 라벨 → 바코드 가운데를 기준으로 반대로 돌려 세움
-        const c2 = document.createElement('canvas'); c2.width = C.width; c2.height = C.height; const g2 = c2.getContext('2d', { willReadFrequently: true }); g2.fillStyle = '#fff'; g2.fillRect(0, 0, c2.width, c2.height);
-        g2.translate(x.cx, x.cy); g2.rotate(-tl * Math.PI / 180); g2.translate(-x.cx, -x.cy); g2.drawImage(C, 0, 0); C = c2; R.how += ' · 기울기 ' + Math.round(tl) + '°';
-        const w2 = barExt(C, x); if (!w2) { C = R.c; }
-      }
+      if (tl) { const c2 = document.createElement('canvas'); c2.width = C.width; c2.height = C.height; const g2 = c2.getContext('2d', { willReadFrequently: true }); g2.fillStyle = '#fff'; g2.fillRect(0, 0, c2.width, c2.height);
+        g2.translate(x.cx, x.cy); g2.rotate(-tl * Math.PI / 180); g2.translate(-x.cx, -x.cy); g2.drawImage(C, 0, 0); if (barExt(c2, x)) { C = c2; TM.by += ' · 기울기 ' + Math.round(tl) + '°'; } }
       const e = barExt(C, x), sMM = x.w / 95;
       CAM.img = C; CAM.bpos = { x: x.cx, y: e ? e.cy : x.cy, w: x.w, c: e ? Math.max(0.5, Math.min(1.15, e.h / (13 * sMM))) : 0 };
+      LOG.last = '찾음 ' + x.v + ' · 폭 ' + Math.round(x.w) + '/' + C.width + ' · 세로눌림 ' + (CAM.bpos.c ? CAM.bpos.c.toFixed(2) : '?') + (tl ? ' · 기울기 ' + tl.toFixed(1) + '°' : '');
       dg(); camToast('');
-      const code = norm(x.v);
-      return Promise.resolve(onCode(code, 'cam')).catch(() => {}).then(() => { CAM.img = null; });
-    }).catch(() => { camToast(''); shotFail('찍지 못했어요 — 다시 눌러 주세요'); }).then(() => { CAM.busy = false; CAM.img = null; dg(); });
+      return Promise.resolve(onCode(norm(x.v), 'cam')).catch(er => lerr('처리', er));
+    }).catch(er => { camToast(''); lerr('찍기', er); LOG.last = '오류'; shotFail('찍지 못했어요 — 다시 눌러 주세요'); }).then(() => { CAM.busy = false; CAM.img = null; dg(); });
   }
   function shotFail(m) { const b = $('shotfail'); if (!b) return; $('shotmsg').textContent = m; b.hidden = false; $('shotsave').hidden = !CAM.lastShot; }
   function shotSave() {
@@ -565,6 +625,8 @@ button,input{font-family:inherit}
     let hit = orders.filter(o => Cn.indexOf(norm(o)) >= 0).filter((o, i, a) => a.indexOf(o) === i);
     if (!hit.length) { const Cf = conf(Cn), hc = orders.filter(o => Cf.indexOf(conf(o)) >= 0).filter((o, i, a) => a.indexOf(o) === i);
       if (hc.length === 1 && orders.filter(o => conf(o) === conf(hc[0])).length === 1) hit = hc; }   // v160: S↔5 같은 글자 헷갈림만 허용 (겹치는 오더가 없을 때만)
+    if (!hit.length) { const Cf = conf(Cn), tail = o => conf(o).slice(2), hc = orders.filter(o => tail(o).length >= 10 && Cf.indexOf(tail(o)) >= 0).filter((o, i, a) => a.indexOf(o) === i);
+      if (hc.length === 1 && orders.filter(o => tail(o) === tail(hc[0])).length === 1) hit = hc; }   // 앞 두 글자(GN)를 놓쳐도 뒤 10자리 이상이 엑셀에서 한 오더와만 같으면
     return { hit: hit, toks: tokens(noText(txt), code), specs: specsOf(specText(txt)), sdig: sdigOf(specText(txt)), qty: qtyOf(txt), name: txt && typeof txt === 'object' ? compact(txt.name).replace(/[^A-Z0-9]/g, '') : '' };
   }
   const conf = s => norm(s).replace(/O/g, '0').replace(/[IL]/g, '1').replace(/S/g, '5').replace(/B/g, '8').replace(/Z/g, '2');
@@ -806,6 +868,8 @@ button,input{font-family:inherit}
     let hitL = lots.filter(l => l.order && Cn.indexOf(norm(l.order)) >= 0);
     if (!hitL.length) { const Cf = conf(Cn), hc = lots.filter(l => l.order && Cf.indexOf(conf(l.order)) >= 0), os = Array.from(new Set(hc.map(l => l.order)));
       if (os.length === 1 && Array.from(new Set(lots.filter(l => conf(l.order) === conf(os[0])).map(l => l.order))).length === 1) hitL = hc; }
+    if (!hitL.length) { const Cf = conf(Cn), tail = o => conf(o).slice(2), hc = lots.filter(l => l.order && tail(l.order).length >= 10 && Cf.indexOf(tail(l.order)) >= 0), os = Array.from(new Set(hc.map(l => l.order)));
+      if (os.length === 1 && Array.from(new Set(lots.filter(l => l.order && tail(l.order) === tail(os[0])).map(l => l.order))).length === 1) hitL = hc; }
     return { hitL: hitL, toks: tokens(noText(txt), code), specs: specsOf(specText(txt)), sdig: sdigOf(specText(txt)), qty: qtyOf(txt) };
   }
   function cleanDecide(code, R) {
@@ -1047,6 +1111,7 @@ button,input{font-family:inherit}
       return;
     }
     if (T.closest('#shotsave')) return shotSave();
+    if (T.closest('#dgcopy')) { const t = dgText(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('진단 내용을 복사했어요. 대화창에 붙여 넣어 보내 주세요.')).catch(() => { prompt('아래 내용을 길게 눌러 복사하세요', t); }); return; }
     if (T.closest('#cam') && !T.closest('.tl')) return shoot();
     if (T.closest('#zoom')) { const m = (CAM.cap && CAM.cap.zoom && CAM.cap.zoom.max) || 1; setZoom((CAM.zoom || 1) > 1.4 ? 1 : Math.min(2, m)); return; }
     if (T.closest('#tochrome')) return toChrome();

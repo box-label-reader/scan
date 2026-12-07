@@ -223,7 +223,7 @@ button,input{font-family:inherit}
   function tmBc(ms, who) { if (who === 'native') return; TM.bc = TM.n ? TM.bc * 0.8 + ms * 0.2 : ms; TM.n++; if (TM.n % 5 === 0) dg(); }
   function tmOcr(ms) { TM.ocr = ms; dg(); }
   const sec = ms => (ms / 1000).toFixed(ms < 1000 ? 2 : 1) + '초';
-  const SCAN_VER = 'scan v161c';
+  const SCAN_VER = 'scan v162';
   function dgText() {
     const v = CAM.vid, tr = CAM.st && CAM.st.getVideoTracks()[0], st = tr && tr.getSettings ? tr.getSettings() : {}, cap = CAM.cap || {}, ua = navigator.userAgent;
     const br = (/SamsungBrowser\/[\d.]+/.exec(ua) || /Chrome\/[\d.]+/.exec(ua) || /Firefox\/[\d.]+/.exec(ua) || [''])[0], dev = (/Android [\d.]+; ([^)]+)\)/.exec(ua) || [])[1] || (/Android [\d.]+/.exec(ua) || [''])[0];
@@ -319,6 +319,22 @@ button,input{font-family:inherit}
     const z = Math.min(zMax || 2, (maxW || 1200) / sw), cv = document.createElement('canvas'); cv.width = Math.round(sw * z); cv.height = Math.round(sh * z * (ys || 1));   // ys: 비스듬해서 눌린 글자를 세로로 펴기
     cv.getContext('2d').drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height); return raw ? cv : noLines(cv);
   }
+  // v162 글자 줄 기울기 바로잡기: −5°~+5° 돌려 보며 가로 줄 윤곽이 가장 또렷한 각도 (라벨이 위아래로 말려 남은 기울기)
+  function deskew(cv) {
+    if (!cv) return cv;
+    try {
+      const W = cv.width, H = cv.height, k = Math.min(1, 300 / W), w = Math.max(20, Math.round(W * k)), h = Math.max(8, Math.round(H * k)), sm = document.createElement('canvas'); sm.width = w; sm.height = h;
+      const sg = sm.getContext('2d', { willReadFrequently: true }); sg.drawImage(cv, 0, 0, w, h); const d = sg.getImageData(0, 0, w, h).data; let sum = 0; for (let i = 0; i < w * h; i++) sum += d[i * 4]; const th = sum / (w * h) * 0.7;
+      const pts = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4] < th) pts.push(x - w / 2, y);
+      if (pts.length < 40) return cv;
+      let best = 0, bv = -1;
+      for (let a = -5; a <= 5.01; a += 0.5) { const t = Math.tan(a * Math.PI / 180), row = new Float32Array(h * 2 + 4); for (let i = 0; i < pts.length; i += 2) { const yy = Math.round(pts[i + 1] - pts[i] * t + h / 2); if (yy >= 0 && yy < row.length) row[yy]++; } let v = 0; for (let i = 0; i < row.length; i++) v += row[i] * row[i]; if (v > bv * 1.02 || (bv < 0)) { bv = v; best = a; } }
+      if (Math.abs(best) < 0.75) return cv;
+      const o = document.createElement('canvas'); o.width = W; o.height = H; const og = o.getContext('2d'); og.fillStyle = '#fff'; og.fillRect(0, 0, W, H);
+      const bg = cv.getContext('2d').getImageData(0, 0, 1, 1).data; og.fillStyle = 'rgb(' + bg[0] + ',' + bg[1] + ',' + bg[2] + ')'; og.fillRect(0, 0, W, H);
+      og.translate(W / 2, H / 2); og.rotate(-best * Math.PI / 180); og.translate(-W / 2, -H / 2); og.drawImage(cv, 0, 0); o._sk = best; return o;
+    } catch (e) { return cv; }
+  }
   // v161c 수량 칸: 숫자 오른쪽에 띄어서 찍힌 「개」 글자 덩어리를 지움 (숫자만 읽기라 「개」를 555·7 로 읽던 문제)
   function dropTail(cv) {
     if (!cv) return cv;
@@ -333,11 +349,12 @@ button,input{font-family:inherit}
       const col = new Array(W).fill(0); for (let y = best.y0; y <= best.y1; y++) for (let x = 0; x < W; x++) if (Lm[y * W + x] < th) col[x]++;
       const gr = []; let gx = null;
       for (let x = 0; x <= W; x++) { const on = x < W && col[x] > 0; if (on) { if (gx && x - gx.x1 <= bh * 0.35) gx.x1 = x; else { if (gx) gr.push(gx); gx = { x0: x, x1: x }; } } } if (gx) gr.push(gx);
-      if (gr.length < 2) return cv;
-      const last = gr[gr.length - 1], prev = gr[gr.length - 2];
-      if (last.x0 - prev.x1 >= bh * 0.45 && last.x0 > W * 0.45) {   // 지운 자리는 바탕색으로 (흰색으로 칠하면 글자 읽기가 흐트러짐)
-        let bs = 0, bn = 0; for (let i = 0; i < W * H; i += 7) if (Lm[i] >= th) { bs += Lm[i]; bn++; } const bg = bn ? Math.round(bs / bn) : 200;
-        for (let y = 0; y < H; y++) for (let x = Math.max(0, last.x0 - 2); x < W; x++) { const i = (y * W + x) * 4; d[i] = d[i + 1] = d[i + 2] = bg; } g.putImageData(im, 0, 0); cv._drop = 1; }
+      let bs = 0, bn = 0; for (let i = 0; i < W * H; i += 7) if (Lm[i] >= th) { bs += Lm[i]; bn++; } const bg = bn ? Math.round(bs / bn) : 200;   // 지운 자리는 바탕색으로 (흰색은 글자 읽기를 흐트러뜨림)
+      const wipe = (a, b) => { for (let y = 0; y < H; y++) for (let x = Math.max(0, a); x < Math.min(W, b); x++) { const i = (y * W + x) * 4; d[i] = d[i + 1] = d[i + 2] = bg; } cv._drop = 1; };
+      const txt = gr.filter(q => { if (q.x1 - q.x0 < bh * 0.2) { let n = 0; for (let y = 0; y < H; y++) if (Lm[y * W + q.x0] < th || Lm[y * W + q.x1] < th) n++; if (n > H * 0.6) { wipe(q.x0 - 2, q.x1 + 3); return false; } } return true; });   // v162 칸 세로선 덩어리
+      let keepN = txt.length; for (let k = 1; k < txt.length; k++) if (txt[k].x0 - txt[k - 1].x1 >= bh * 0.45 && txt[k].x0 > W * 0.45) { wipe(txt[k].x0 - 2, W); keepN = k; break; }   // 숫자 뒤 첫 큰 틈 오른쪽(「개」 = ㄱ·ㅐ 덩어리 둘)은 통째로
+      if (keepN) { const a0 = Math.round(txt[0].x0 - bh * 0.5), b0 = Math.round(txt[keepN - 1].x1 + bh * 0.5); if (a0 > 0) wipe(0, a0); if (b0 < W) wipe(b0, W); }   // 숫자 앞뒤 남은 점·선 조각도 지움
+      if (cv._drop) g.putImageData(im, 0, 0);
     } catch (e) { /* */ }
     return cv;
   }
@@ -574,9 +591,130 @@ button,input{font-family:inherit}
       CAM.last[norm(x.v)] = Date.now();
       return Promise.resolve(onCode(norm(x.v), 'cam')).catch(er => lerr('처리', er));
   }
+  /* ---------- v162 라벨 펴기: 바코드 막대 각도·높낮이로 사진을 펴고, 표 테두리·가로선으로 칸 위치를 맞춤 ----------
+     결과 = 라벨 표준 좌표(mm) 그림: 가로 −10~110mm, 세로 −10~100mm, 1mm = FK px · 바코드는 (2.5~97.5, 80~93mm) 근처 */
+  const FK = 8, FT = [2, 15.5, 34.5, 55, 76];   // 표 가로선 표준 높이(mm): 제목 위·제목 아래·제조NO 아래·규격 위·규격 아래
+  function lsq(xs, ys, deg, it) {   // 1·2차 최소제곱 (튀는 점 빼고 다시)
+    let X = Array.from(xs), Y = Array.from(ys), p = null;
+    for (let r = 0; r < (it || 3); r++) {
+      const n = X.length; if (n < deg + 2) return p;
+      const m = deg + 1, A = []; for (let i = 0; i < m; i++) { A.push(new Array(m + 1).fill(0)); }
+      for (let k = 0; k < n; k++) { const pw = [1]; for (let i = 1; i <= 2 * deg; i++) pw.push(pw[i - 1] * X[k]); for (let i = 0; i < m; i++) { for (let j = 0; j < m; j++) A[i][j] += pw[i + j]; A[i][m] += pw[i] * Y[k]; } }
+      const c = solveLin(A); if (!c) return p; p = c;
+      const res = X.map((x, k) => Y[k] - pval(p, x)), sd = Math.sqrt(res.reduce((t, v) => t + v * v, 0) / n) || 0, lim = Math.max(sd * 2.2, 1e-9);
+      const keepI = res.map((v, k) => Math.abs(v) <= lim ? k : -1).filter(k => k >= 0); if (keepI.length === n) break; X = keepI.map(k => X[k]); Y = keepI.map(k => Y[k]);
+    }
+    return p;
+  }
+  const pval = (p, x) => { let v = 0, t = 1; for (let i = 0; i < p.length; i++) { v += p[i] * t; t *= x; } return v; };
+  function solveLin(A) {   // 가우스 소거 (마지막 열 = 오른쪽)
+    const n = A.length;
+    for (let i = 0; i < n; i++) { let mx = i; for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[mx][i])) mx = r; if (Math.abs(A[mx][i]) < 1e-12) return null; const t = A[i]; A[i] = A[mx]; A[mx] = t;
+      for (let r = 0; r < n; r++) if (r !== i) { const f = A[r][i] / A[i][i]; for (let c = i; c <= n; c++) A[r][c] -= f * A[i][c]; } }
+    return A.map((r, i) => r[n] / r[i]);
+  }
+  function homog(src, dst) {   // 네 점 → 원근 변환 (3×3)
+    const A = [];
+    for (let i = 0; i < 4; i++) { const [x, y] = src[i], [u, v] = dst[i]; A.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u]); A.push([0, 0, 0, x, y, 1, -v * x, -v * y, v]); }
+    const h = solveLin(A); return h ? h.concat([1]) : null;
+  }
+  function hinv(h) {
+    const [a, b, c, d, e, f, g, i0, j] = h, A = e * j - f * i0, B = -(d * j - f * g), C = d * i0 - e * g, det = a * A + b * B + c * C; if (Math.abs(det) < 1e-12) return null;
+    return [A, -(b * j - c * i0), b * f - c * e, B, a * j - c * g, -(a * f - c * d), C, -(a * i0 - b * g), a * e - b * d].map(v => v / det);
+  }
+  const happ = (h, x, y) => { const w = h[6] * x + h[7] * y + h[8]; return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w]; };
+  function grayOf(cv) { const W = cv.width, H = cv.height, d = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data, g = new Float32Array(W * H); for (let i = 0; i < W * H; i++) g[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11; return { g: g, W: W, H: H }; }
+  const samp = (S, x, y) => { if (x < 0 || y < 0 || x >= S.W - 1 || y >= S.H - 1) return 255; const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, i = y0 * S.W + x0, g = S.g; return (g[i] * (1 - fx) + g[i + 1] * fx) * (1 - fy) + (g[i + S.W] * (1 - fx) + g[i + S.W + 1] * fx) * fy; };
+  function darkMap(S) {   // 주변 31px 평균보다 12 이상 어두우면 1 (표 선·글자)
+    const W = S.W, H = S.H, I = new Float64Array((W + 1) * (H + 1)), r = 15, D = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++) { let s = 0; for (let x = 0; x < W; x++) { s += S.g[y * W + x]; I[(y + 1) * (W + 1) + x + 1] = I[y * (W + 1) + x + 1] + s; } }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const xa = Math.max(0, x - r), xb = Math.min(W, x + r + 1), ya = Math.max(0, y - r), yb = Math.min(H, y + r + 1);
+      const m = (I[yb * (W + 1) + xb] - I[ya * (W + 1) + xb] - I[yb * (W + 1) + xa] + I[ya * (W + 1) + xa]) / ((xb - xa) * (yb - ya)); D[y * W + x] = S.g[y * W + x] < m - 12 ? 1 : 0; }
+    return D;
+  }
+  function peaksOf(p, lo, hi, thr, sep) { const out = []; for (let i = Math.max(lo, 1); i < Math.min(hi, p.length - 1); i++) { if (p[i] <= thr) continue; let mx = true; for (let j = Math.max(lo, i - sep); j <= Math.min(hi - 1, i + sep); j++) if (p[j] > p[i]) { mx = false; break; } if (mx && (!out.length || i - out[out.length - 1] > sep)) out.push(i); } return out; }
+  function flatLabel(cv, x) {
+    const t0 = performance.now(), S = grayOf(cv), W = S.W, H = S.H, g = S.g;
+    // 1) 바코드 막대 따라가기
+    const bx0 = Math.max(0, Math.round(x.cx - 0.56 * x.w)), bx1 = Math.min(W - 1, Math.round(x.cx + 0.56 * x.w)), by0 = Math.max(0, Math.round(x.cy - 0.3 * x.w)), by1 = Math.min(H - 1, Math.round(x.cy + 0.3 * x.w));
+    const smp = []; for (let y = by0; y <= by1; y += 3) for (let xx = bx0; xx <= bx1; xx += 3) smp.push(g[y * W + xx]); smp.sort((a, b) => a - b);
+    const th = (smp[Math.floor(smp.length * 0.05)] + smp[Math.floor(smp.length * 0.95)]) / 2, cache = {};
+    const runs = y => { if (cache[y]) return cache[y]; const o = []; let s = -1; for (let xx = bx0; xx <= bx1 + 1; xx++) { const dk = xx <= bx1 && g[y * W + xx] < th; if (dk && s < 0) s = xx; else if (!dk && s >= 0) { o.push((s + xx - 1) / 2); s = -1; } } return (cache[y] = o); };
+    const near = (r, c) => { let lo = 0, hi = r.length - 1; if (hi < 0) return -1; while (lo < hi) { const m = (lo + hi) >> 1; if (r[m] < c) lo = m + 1; else hi = m; } let j = lo; if (j > 0 && Math.abs(r[j - 1] - c) < Math.abs(r[j] - c)) j--; return j; };
+    const ym = Math.round(x.cy), tol = Math.max(2.5, x.w / 300); let bars = [];
+    runs(ym).forEach(c0 => { const P = [[ym, c0]];
+      [-1, 1].forEach(st => { let c = c0, y = ym; for (;;) { y += st; if (y < by0 || y > by1) break; const r = runs(y), j = near(r, c); if (j < 0 || Math.abs(r[j] - c) > tol) break; c = r[j]; P.push([y, c]); } });
+      P.sort((a, b) => a[0] - b[0]); bars.push(P); });
+    const lens = bars.map(b => b.length).sort((a, b) => a - b), md = lens[lens.length >> 1] || 0;
+    bars = bars.filter(b => b.length > md * 0.6 && b.length < md * 1.5);
+    if (bars.length < 25 || md < 12) return { why: '막대 ' + bars.length + '개' };
+    const fit = bars.map(b => lsq(b.map(p => p[0]), b.map(p => p[1]), 1, 1)).filter(Boolean);   // x = c + s*y
+    if (fit.length < 25) return { why: '막대 맞춤' };
+    const ord = fit.map((f, i) => ({ f: f, b: bars[i], x: pval(f, ym) })).sort((a, b) => a.x - b.x);
+    const xs = ord.map(o => o.x), sl = ord.map(o => o.f[1]), ps = lsq(xs, sl, 1);
+    const top = ord.map(o => [pval(o.f, o.b[0][0]), o.b[0][0]]), bot = ord.map(o => [pval(o.f, o.b[o.b.length - 1][0]), o.b[o.b.length - 1][0]]);
+    const pt = lsq(top.map(p => p[0]), top.map(p => p[1]), 1), pb = lsq(bot.map(p => p[0]), bot.map(p => p[1]), 1); if (!ps || !pt || !pb) return { why: '끝 맞춤' };
+    const xl = xs[0], xr = xs[xs.length - 1], sL = pval(ps, xl), sR = pval(ps, xr);
+    const corner = (xe, s, pl) => { const yy = (pl[1] * (xe - s * ym) + pl[0]) / (1 - pl[1] * s); return [xe + s * (yy - ym), yy]; };
+    const src = [corner(xl, sL, pt), corner(xr, sR, pt), corner(xr, sR, pb), corner(xl, sL, pb)];
+    const Hm = homog(src, [[2.5, 80], [97.5, 80], [97.5, 93], [2.5, 93]]), Hi = Hm && hinv(Hm); if (!Hi) return { why: '원근' };
+    // 2) 높낮이: 막대 위·아래 끝을 mm 좌표로 → 세로줄마다 바코드가 80~93mm 가 되게
+    const tu = top.map(p => happ(Hm, p[0], p[1])), bu = bot.map(p => happ(Hm, p[0], p[1]));
+    const qt = lsq(tu.map(p => p[0]), tu.map(p => p[1]), 2), qb = lsq(bu.map(p => p[0]), bu.map(p => p[1]), 2); if (!qt || !qb) return { why: '높낮이' };
+    const info = { bars: ord.length, ang: [Math.atan(sL) * 57.3, Math.atan(sR) * 57.3], curv: 0 };
+    { let mn = 1e9, mx = -1e9; for (let u = 2.5; u <= 97.5; u += 5) { const v = pval(qt, u); mn = Math.min(mn, v); mx = Math.max(mx, v); } info.curv = mx - mn; }
+    // 3) 1차로 편 그림 A (−10~110 × −10~100mm)
+    const AW = 120 * FK, AH = 110 * FK, A = { g: new Float32Array(AW * AH), W: AW, H: AH };
+    const cT = new Float32Array(AW), cH = new Float32Array(AW); for (let i = 0; i < AW; i++) { const X = i / FK - 10; cT[i] = pval(qt, X); cH[i] = Math.max(7.8, Math.min(20.8, pval(qb, X) - cT[i])) / 13; }   // 세로줄마다 한 번만
+    for (let j = 0; j < AH; j++) { const Y = j / FK - 10 - 80; for (let i = 0; i < AW; i++) { const X = i / FK - 10, Ys = cT[i] + Y * cH[i], w = Hi[6] * X + Hi[7] * Ys + Hi[8]; A.g[j * AW + i] = samp(S, (Hi[0] * X + Hi[1] * Ys + Hi[2]) / w, (Hi[3] * X + Hi[4] * Ys + Hi[5]) / w); } }
+    // 4) 표 왼쪽·오른쪽 테두리 → 가로 맞춤
+    const D = darkMap(A), mmx = v => Math.round((v + 10) * FK), colP = (y0, y1) => { const p = new Float32Array(AW), n = y1 - y0; for (let y = y0; y < y1; y++) for (let i = 0; i < AW; i++) p[i] += D[y * AW + i]; for (let i = 0; i < AW; i++) p[i] /= n; return p; };
+    const LL = [], RR = [];
+    for (let yb = 16; yb < 76; yb += 15) { const p = colP(mmx(yb), mmx(yb + 15)), c = peaksOf(p, 0, AW, 0.55, FK).map(i => i / FK - 10), mid = c.filter(v => v > 30 && v < 80), dv = mid.length ? mid[0] : 50;
+      const l = c.filter(v => v < dv - 25), r = c.filter(v => v > dv + 20); if (l.length) LL.push([yb + 7.5, Math.max.apply(null, l)]); if (r.length) RR.push([yb + 7.5, Math.min.apply(null, r)]); }
+    let fL = null, fR = null;
+    if (LL.length >= 2 && RR.length >= 2) { fL = lsq(LL.map(p => p[0]), LL.map(p => p[1]), 1); fR = lsq(RR.map(p => p[0]), RR.map(p => p[1]), 1);
+      const w = fR && fL ? pval(fR, 45) - pval(fL, 45) : 0; if (!(w > 85 && w < 115) || Math.abs(pval(fL, 45)) > 15) { fL = fR = null; } }
+    const XL = Y => fL ? pval(fL, Y) : 0, XR = Y => fR ? pval(fR, Y) : 100;
+    // 5) 표 가로선 (4mm 세로 띠마다) → 세로 맞춤
+    // 라벨마다 줄 높이 배치가 조금 다름 → 선을 정해진 높이로 옮기지 않고, 찍힌 높이 그대로 곧게만 폄
+    const all = []; let nb = 0;
+    for (let xb = 4; xb < 92; xb += 4) { nb++; const xa = XL(40) + xb / 100 * (XR(40) - XL(40)), i0 = mmx(xa), i1 = Math.min(AW, i0 + 4 * FK), p = new Float32Array(AH);
+      for (let j = 0; j < mmx(79); j++) { let s = 0; for (let i = i0; i < i1; i++) s += D[j * AW + i]; p[j] = s / (i1 - i0); }
+      peaksOf(p, 0, mmx(79), 0.75, Math.round(0.8 * FK)).forEach(j => all.push([xb + 2, j / FK - 10])); }   // 띠 폭 거의 전체가 까만 줄 = 표 선 (글자 줄은 듬성듬성)
+    all.sort((a, b) => a[1] - b[1]); const grp = []; all.forEach(q => { const g2 = grp[grp.length - 1]; if (g2 && q[1] - g2[g2.length - 1][1] < 2.5) g2.push(q); else grp.push([q]); });
+    const cur = [], TV0 = [];
+    grp.filter(g2 => g2.length >= nb * 0.55).forEach(g2 => { const c = lsq(g2.map(q => q[0]), g2.map(q => q[1]), 2); if (c) { cur.push(c); TV0.push(Math.round(pval(c, 50) * 10) / 10); } });   // 가로로 절반 넘게 이어진 것만 표 선
+    const js = cur.map((c, q) => q); info.lines = js.length; info.sides = !!fL; info.rows = TV0.slice();
+    // 6) 최종 그림: 표준 칸 위치
+    const out = document.createElement('canvas'); out.width = AW; out.height = AH; const og = out.getContext('2d'), im = og.createImageData(AW, AH), od = im.data;
+    const yOf = (X, Y) => { if (js.length < 2) return Y; let a = 0; if (Y < FT[js[0]]) return Y + pval(cur[js[0]], X) - FT[js[0]]; if (Y >= FT[js[js.length - 1]]) return Y + pval(cur[js[js.length - 1]], X) - FT[js[js.length - 1]];
+      while (a < js.length - 2 && Y >= FT[js[a + 1]]) a++; const t0_ = FT[js[a]], t1_ = FT[js[a + 1]], w = (Y - t0_) / (t1_ - t0_); return pval(cur[js[a]], X) + w * (pval(cur[js[a + 1]], X) - pval(cur[js[a]], X)); };
+    const CV = js.map(q => { const a2 = new Float32Array(AW); for (let i = 0; i < AW; i++) a2[i] = pval(cur[q], i / FK - 10); return a2; }), TV = TV0;   // 가로선 높이: 세로줄마다 한 번만
+    const yAt = (i, Y) => { const n = TV.length; if (n < 2) return Y; if (Y < TV[0]) return Y + CV[0][i] - TV[0]; if (Y >= TV[n - 1]) return Y + CV[n - 1][i] - TV[n - 1]; let a2 = 0; while (a2 < n - 2 && Y >= TV[a2 + 1]) a2++; return CV[a2][i] + (Y - TV[a2]) / (TV[a2 + 1] - TV[a2]) * (CV[a2 + 1][i] - CV[a2][i]); };
+    const lA = fL ? fL[0] : 0, lB = fL ? fL[1] : 0, rA = fR ? fR[0] : 100, rB = fR ? fR[1] : 0;
+    for (let j = 0; j < AH; j++) { const Y = j / FK - 10; for (let i = 0; i < AW; i++) { const X = i / FK - 10, yb = yAt(i, Y), xl2 = lA + lB * yb, xa = xl2 + X / 100 * (rA + rB * yb - xl2), v = samp(A, (xa + 10) * FK, (yb + 10) * FK), o = (j * AW + i) * 4; od[o] = od[o + 1] = od[o + 2] = v; od[o + 3] = 255; } }
+    og.putImageData(im, 0, 0); out._src = cv._src; out._f = cv._f;
+    info.ms = performance.now() - t0; return { c: out, info: info };
+  }
   // 바코드 기준으로 글자 칸 준비: 기울었으면 세우고 CAM.img·CAM.bpos 설정
   function prep(R, again) {
-      const x = R.a[0];
+      let x = R.a[0];
+      try {   // v162 라벨 펴기 → 펴진 그림에서 바코드를 다시 찾아 그 기준으로 칸
+        const F = flatLabel(R.c, x);
+        if (F && F.c) {
+          const a = e2eRead(F.c).filter(y => norm(y.v) === norm(x.v)), y = a[0];
+          if (a.length === 1 && Math.abs(y.w - 95 * FK) < 95 * FK * 0.12 && Math.abs(y.cx - 60 * FK) < 8 * FK) {
+            const C2 = F.c, e2 = barExt(C2, y); CAM.img = C2; CAM.frame = R.c._f || R.c; CAM.flat = F.info;
+            CAM.bpos = { x: y.cx, y: e2 ? e2.cy : y.cy, w: y.w, c: e2 ? Math.max(0.5, Math.min(1.15, e2.h / (13 * y.w / 95))) : 1 };
+            lg('펴기 ✓ ' + Math.round(F.info.ms) + 'ms · 막대 ' + F.info.bars + ' · 각도 ' + F.info.ang.map(v => v.toFixed(0) + '°').join('/') + ' · 휨 ' + F.info.curv.toFixed(1) + 'mm · 표 선 ' + F.info.lines + '/5' + (F.info.sides ? ' · 테두리' : ''));
+            if (!again) TM.by += ' · 펴기';
+            y.v = x.v; return y;
+          }
+          lg('펴기 ✗ 펴진 그림에서 바코드 ' + a.length + '개' + (y ? ' 폭 ' + Math.round(y.w / FK) + 'mm' : ''));
+        } else lg('펴기 ✗ ' + (F && F.why || ''));
+      } catch (e) { lerr('펴기', e); }
+      CAM.flat = null;
       let C = R.c; const tl = barTilt(C, x); x.tl = tl;
       if (tl) { const c2 = document.createElement('canvas'); c2.width = C.width; c2.height = C.height; const g2 = c2.getContext('2d', { willReadFrequently: true }); g2.fillStyle = '#fff'; g2.fillRect(0, 0, c2.width, c2.height);
         g2.translate(x.cx, x.cy); g2.rotate(-tl * Math.PI / 180); g2.translate(-x.cx, -x.cy); g2.drawImage(C, 0, 0); if (barExt(c2, x)) { C = c2; if (!again) TM.by += ' · 기울기 ' + Math.round(tl) + '°'; } }
@@ -698,6 +836,32 @@ button,input{font-family:inherit}
     const mm = (x0, x1, dTop, dBot, maxW, zMax, mg, raw) => { const g = mg == null ? 0.1 : mg; return vcrop(L + x0 * s, b.y - (c ? dTop * (c + g) : dTop) * s, L + x1 * s, b.y - (c ? dBot * Math.max(0.5, c - g) : dBot * 0.7) * s, maxW, zMax, c && c < 0.85 ? Math.min(1.6, 1 / c) : 1, raw); };
     // 좌우는 넉넉히(실제 라벨은 비스듬하면 위쪽 칸이 옆으로 밀려 보임) · 글자 크기 키워서 읽음
     const P = { no: () => mm(-10, 52, 65, 46, 1100), spec: () => mm(-8, 72, 24, 9.4, 1300),   /* v161c 아래 여유 조금 더 */ qty: () => dropTail(mm(70, 91, 19.5, 11, 500)),   /* 수량 숫자만 (「개」·테두리 빼고) */ name: () => mm(-8, 106, 44, 26, 1300), qty2: () => dropTail(mm(74, 90, 18.5, 12.5, 600, 3, 0.05)), no2: () => mm(-10, 52, 58.5, 49.5, 1100, 2, 0.04), spec2: () => mm(-8, 62, 19.5, 11.5, 1300, 2, 0.05), spec3: () => mm(-8, 72, 24, 10, 1300, 2, 0.1, true), no3: () => mm(-10, 52, 65, 46, 1100, 2, 0.1, true) };   /* 3: 테두리 지우기 없이 */   /* no2: 제조 NO 값 줄만 바짝 */
+    if (CAM.flat) {   // v162 펴진 라벨: 표준 칸 위치(mm)에서 값 줄만
+      // 칸 안에서 글자 줄(잉크 있는 가로 띠)을 찾아 맨 아래 줄 = 값 줄만 (윗줄 「제조 NO :」·「규 격 : 60」 빼고)
+      const lowBand = (x0, x1, y0, y1) => { try {
+        const c = CAM.img, X0 = Math.round((x0 + 10) * FK), Y0 = Math.round((y0 + 10) * FK), w = Math.round((x1 - x0) * FK), h = Math.round((y1 - y0) * FK), d = c.getContext('2d', { willReadFrequently: true }).getImageData(X0, Y0, w, h).data;
+        let sum = 0; for (let i = 0; i < w * h; i++) sum += d[i * 4]; const th = sum / (w * h) * 0.7, row = [];
+        for (let y = 0; y < h; y++) { let n = 0; for (let x = 0; x < w; x++) if (d[(y * w + x) * 4] < th) n++; row.push(n > w * 0.015 && n < w * 0.8); }   // 0.8 넘으면 표 선
+        const B = []; let cur = null; for (let y = 0; y <= h; y++) { if (y < h && row[y]) { if (cur && y - cur[1] <= 0.6 * FK) cur[1] = y; else { if (cur) B.push(cur); cur = [y, y]; } } } if (cur) B.push(cur);
+        const cover = b => { let n = 0; for (let x = 0; x < w; x++) { for (let y = b[0]; y <= b[1]; y++) if (d[(y * w + x) * 4] < th) { n++; break; } } return n / w; };   // 표 선(살짝 기울어 여러 줄에 걸친 것)은 거의 모든 세로줄에 잉크
+        const ok = B.filter(b => b[1] - b[0] >= 2 * FK && !(b[1] - b[0] < 3.5 * FK && cover(b) > 0.85)); if (!ok.length) return [y0, y1]; const b = ok[ok.length - 1];
+        return [y0 + Math.max(0, b[0] / FK - 1.2), y0 + Math.min(h / FK, b[1] / FK + 1.6)]; } catch (e) { return [y0, y1]; } };
+      const fm = (x0, x1, y0, y1, maxW, zMax, raw, tight) => { const b = lowBand(x0, x1, y0, y1), g = tight ? 0.3 : 0; return deskew(vcrop((x0 + 10) * FK, (b[0] - 0.6 + g + 10) * FK, (x1 + 10) * FK, (b[1] + 0.6 - g + 10) * FK, maxW, zMax || 2.5, 1, raw)); };
+      // 칸 세로선 찾기 (라벨마다 칸 폭이 조금씩 다름): 칸 높이의 60% 넘게 이어진 세로 줄
+      const vline = (x0, x1, y0, y1) => { try {
+        const c = CAM.img, X0 = Math.round((x0 + 10) * FK), Y0 = Math.round((y0 + 10) * FK), w = Math.round((x1 - x0) * FK), h = Math.round((y1 - y0) * FK), d = c.getContext('2d', { willReadFrequently: true }).getImageData(X0, Y0, w, h).data;
+        let sum = 0; for (let i = 0; i < w * h; i++) sum += d[i * 4]; const th = sum / (w * h) * 0.72; let best = -1, bv = 0.6;
+        for (let x = 0; x < w; x++) { let n = 0; for (let y = 0; y < h; y++) if (d[(y * w + x) * 4] < th) n++; if (n / h > bv) { bv = n / h; best = x; } }
+        return best < 0 ? null : x0 + best / FK; } catch (e) { return null; } };
+      // 찾은 표 선으로 줄 나누기: 바코드 바로 위 선(a) · 그 위(b) = 규격·수량 줄 / 그 위(c) · 그 위(d) = 제조 NO 줄
+      const rw = (CAM.flat.rows || []).filter(v => v < 79.5), ra = rw.length >= 4 ? rw[rw.length - 1] : 76, rb = rw.length >= 4 ? rw[rw.length - 2] : 55, rc = rw.length >= 4 ? rw[rw.length - 3] : 34.5, rd = rw.length >= 4 ? rw[rw.length - 4] : 15.5;
+      const nT = rd + 1.5, nB = rc + 1.5, sT = rb + 1.5, sB = ra + 1;
+      const dN = vline(28, 62, rd + 2, rc - 1), dQ = vline(55, 85, rb + 2, ra - 1), rF = vline(92, 108, rd + 2, ra - 1);
+      const nR = dN ? dN - 1 : 41, qL = dQ ? dQ + 1.2 : 70, qR = rF ? rF - 1 : 99, sR = dQ ? dQ - 0.8 : 55;
+      Object.assign(P, { no: () => fm(0.8, nR, nT, nB, 1100), no2: () => fm(1, nR - 0.5, nT, nB, 1100, 3, false, true), no3: () => fm(0.8, nR, nT, nB, 1100, 3, true),
+        spec: () => fm(0.8, sR, sT, sB, 1300), spec2: () => fm(1, sR - 6, sT, sB, 1300, 3, false, true), spec3: () => fm(0.8, sR, sT, sB, 1300, 3, true),
+        qty: () => dropTail(fm(qL, qR, sT, sB, 600, 3)), qty2: () => dropTail(fm(qL + 0.8, qR - 0.5, sT, sB, 600, 3, false, true)),   /* 칸 세로선 사이 · 「개」는 dropTail 이 지움 */ name: () => fm(-2, 100, 35.5, 55, 1300) });
+    }
     const o = { anchored: true }; (only || ['no', 'spec', 'qty']).forEach(k => { o[k] = P[k](); }); return o.no || only ? o : null;
   }
   // 제조 NO만 한 번 더 (반사·흔들림으로 놓친 경우)
@@ -1324,7 +1488,7 @@ button,input{font-family:inherit}
   setInterval(() => { if (G.view === 'scan' && document.visibilityState === 'visible' && Date.now() - G.at > 15000 && !G.boxes.some(x => x._p) && !$('sh').classList.contains('on')) load(true); }, 3000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (CAM.st) { camStop(); CAM.resume = true; } } else if (CAM.resume) { CAM.resume = false; if (['scan', 'out', 'find', 'clean', 'test'].indexOf(G.view) >= 0) { const box = $('cam'); if (box) { box.querySelectorAll('video,.g,.r').forEach(n => n.remove()); const o = $('camoff'); if (o) { o.hidden = false; o.textContent = '카메라를 켜는 중…'; } } camStart(); } } });
   // 시험용 (자동 테스트에서만 씀)
-  window.__sc = { G: G, C: C, CAM: CAM, e2eRead: e2eRead, readLabel: readLabel, bparts: bparts, prep: prep, dropTail: dropTail, frameCanvas: frameCanvas, guideCanvas: guideCanvas, rowsOf: rowsOf, keep: keep, qtyOf: qtyOf, better: better, parseT: parse, sameDigits: sameDigits, shotFind: shotFind, barTilt: barTilt, barExt: barExt, cleanDecide: cleanDecide, decide: decide, onCode: onCode, parse: parse, show: show, load: load };
+  window.__sc = { flatLabel: flatLabel, LOG: LOG, G: G, C: C, CAM: CAM, e2eRead: e2eRead, readLabel: readLabel, bparts: bparts, prep: prep, dropTail: dropTail, frameCanvas: frameCanvas, guideCanvas: guideCanvas, rowsOf: rowsOf, keep: keep, qtyOf: qtyOf, better: better, parseT: parse, sameDigits: sameDigits, shotFind: shotFind, barTilt: barTilt, barExt: barExt, cleanDecide: cleanDecide, decide: decide, onCode: onCode, parse: parse, show: show, load: load };
 
   /* ---------- 시작 ---------- */
   if (TESTMODE) { G.tres = []; show('test'); }

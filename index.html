@@ -64,7 +64,13 @@ button,input{font-family:inherit}
 .row input{width:58px;text-align:right;padding:6px 8px;border:1px solid #cfd3d8;border-radius:8px;font-size:15px;flex:none}
 .row.new{background:#f0fdf4;border-radius:8px}.row.pend{opacity:.6}
 .xb{background:none;border:0;font-size:18px;color:#6b7280;padding:2px 6px}
-.ev{border-radius:8px;padding:7px 10px;margin-top:6px;font-size:12.5px}.ev.err{background:#fef2f2;color:#b91c1c}.ev.warn{background:#fffbeb;color:#92400e}
+.row.bx{flex-wrap:wrap}.row.bx .ctl{display:flex;align-items:center;gap:6px;width:100%;margin-top:4px}
+.b2{border:1px solid #d1d5db;border-radius:9px;padding:6px 9px;font-weight:800;font-size:13px;background:#fff;white-space:nowrap}
+.b2.rd{border-color:#fca5a5;color:#b91c1c}.b2.on{background:#dc2626;color:#fff;border-color:#dc2626}
+.row.need{background:#fef2f2;border:1.5px solid #fca5a5;border-radius:8px}
+.ed{margin-top:4px;font-size:12.5px;color:#7c2d12;background:#ffedd5;border-radius:7px;padding:3px 7px}
+.ordh{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:9px;padding:8px 10px;font-size:13px;color:#065f46;margin-top:8px}
+.ev{border-radius:8px;padding:7px 10px;margin-top:6px;font-size:12.5px}.ev.err{background:#fef2f2;color:#b91c1c}.ev.warn{background:#fffbeb;color:#92400e}.ev.ok{background:#ecfdf5;color:#065f46}
 .ov{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:flex-end;justify-content:center;z-index:50}.ov.on{display:flex}
 .sheet{background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.3);padding:14px 14px calc(14px + env(safe-area-inset-bottom));max-height:78vh;overflow:auto;width:100%;max-width:820px}
 .cand{display:flex;align-items:center;gap:10px;border:1px solid #d1d5db;border-radius:12px;padding:9px 12px;margin-top:8px;width:100%;background:#fff;text-align:left;font:inherit;color:inherit;cursor:pointer}
@@ -139,7 +145,7 @@ button,input{font-family:inherit}
   const G = { lines: [], boxes: [], stock: [], lots: [], at: 0, view: 'menu', b: '', ev: [], out: [], sent: {}, mine: {}, items: [], adj: {}, nb: {}, clast: null, find: null, q: Promise.resolve(), sheet: null };
   function load(quiet) {
     return api('bcGet', {}).then(r => {
-      G.lines = r.lines || []; G.boxes = (r.boxes || []).concat(G.boxes.filter(x => x._p)); G.stock = r.stock || []; G.lots = r.lots || []; G.items = r.items || []; G.at = Date.now();
+      G.lines = r.lines || []; G.boxes = (r.boxes || []).concat(G.boxes.filter(x => x._p)); G.stock = r.stock || []; G.lots = r.lots || []; G.items = r.items || []; G.orders = r.orders || []; G.defCust = r.defCust || ''; G.at = Date.now();
       if (r.user) { C.user = r.user; ls.set('sc_user', C.user); }
       render(true);
     }).catch(e => { if (!quiet) fail(e); });
@@ -223,7 +229,7 @@ button,input{font-family:inherit}
   function tmBc(ms, who) { if (who === 'native') return; TM.bc = TM.n ? TM.bc * 0.8 + ms * 0.2 : ms; TM.n++; if (TM.n % 5 === 0) dg(); }
   function tmOcr(ms) { TM.ocr = ms; dg(); }
   const sec = ms => (ms / 1000).toFixed(ms < 1000 ? 2 : 1) + '초';
-  const SCAN_VER = 'scan v162';
+  const SCAN_VER = 'scan v163';
   function dgText() {
     const v = CAM.vid, tr = CAM.st && CAM.st.getVideoTracks()[0], st = tr && tr.getSettings ? tr.getSettings() : {}, cap = CAM.cap || {}, ua = navigator.userAgent;
     const br = (/SamsungBrowser\/[\d.]+/.exec(ua) || /Chrome\/[\d.]+/.exec(ua) || /Firefox\/[\d.]+/.exec(ua) || [''])[0], dev = (/Android [\d.]+; ([^)]+)\)/.exec(ua) || [])[1] || (/Android [\d.]+/.exec(ua) || [''])[0];
@@ -997,7 +1003,8 @@ button,input{font-family:inherit}
     const okQ = l => !qq || norm(l.order).indexOf(qn) >= 0 || [l.name, l.spec, l.code, l.order, l.customer].join(' ').toLowerCase().indexOf(qq) >= 0 || norm(l.spec).replace(/[^0-9]/g, '').indexOf(qq.replace(/[^0-9]/g, '') || '#') >= 0;
     const card = (l, best) => '<button type="button" class="cand' + (best ? ' best' : '') + '" data-pick="' + l.li + '"><span class="big">' + esc(String(l.order).slice(-4)) + '</span><div style="flex:1;min-width:0"><b>' + esc(l.name || l.code) + '</b><div style="font-weight:700">' + esc(l.spec) + ' · <span class="cu" style="font-size:13px">' + esc(l.customer) + '</span></div><div class="sm">' + esc(l.order) + ' · ' + (left(l) > 0 ? '남은 ' + fmt(left(l)) + '개' : '<span style="color:#16a34a">다 찍음</span>') + '</div></div>' + (best && sh.best.length === 1 ? '<span class="btn pri sm">맞아요</span>' : '<span>›</span>') + '</button>';
     const R = sh.R;
-    const why = sh.move ? '박스를 옮길 줄을 고르세요.' : sh.mode === 'sim' ? '제조 NO를 <b>' + esc(R.toks[0]) + '</b>로 읽었는데 정확히 같은 줄이 없어요. 가장 비슷한 줄입니다.' : sh.mode === 'spec' ? '제조 NO가 안 보여서 <b>규격 ' + esc(R.specs[0]) + '</b>이 같은 줄만 먼저 보여줍니다.' : '제조 NO를 읽지 못했어요. 라벨의 <b>제조 NO 끝자리</b>를 보고 골라주세요.';
+    const notIn = !sh.move && R && R.toks && R.toks[0] && sh.mode !== 'sim' ? '제조 NO <b>' + esc(R.toks[0]) + '</b> 는 <b>이번 입고 대기에 없는 오더</b>예요. ' : '';   // v163
+    const why = sh.move ? '박스를 옮길 줄을 고르세요.' : notIn ? notIn + (sh.mode === 'spec' ? '규격 <b>' + esc(R.specs[0]) + '</b>이 같은 줄을 먼저 보여 줘요. 맞는 줄이 없으면 [엑셀에 없는 박스로 두기]' : '맞는 줄이 없으면 [엑셀에 없는 박스로 두기]') : sh.mode === 'sim' ? '제조 NO를 <b>' + esc(R.toks[0]) + '</b>로 읽었는데 정확히 같은 줄이 없어요. 가장 비슷한 줄입니다.' : sh.mode === 'spec' ? '제조 NO가 안 보여서 <b>규격 ' + esc(R.specs[0]) + '</b>이 같은 줄만 먼저 보여줍니다.' : '제조 NO를 읽지 못했어요. 라벨의 <b>제조 NO 끝자리</b>를 보고 골라주세요.';
     const best = sh.best.filter(okQ), rest = sh.rest.filter(okQ);
     $('shb').innerHTML = '<div style="font-weight:800;font-size:16px;word-break:break-all">' + esc(sh.code) + ' — ' + (sh.mode === 'sim' && sh.best.length === 1 ? '이 줄이 맞나요?' : '어느 줄인가요?') + '</div>' +
       '<div class="sm" style="margin:2px 0 8px">' + why + (R && R.qty ? ' 박스 수량 <b>' + R.qty + '</b>은 라벨에서 읽었어요.' : '') + '</div>' +
@@ -1026,6 +1033,9 @@ button,input{font-family:inherit}
     const p = e.target.closest('[data-pick]'); if (!p) return;
     const li = p.dataset.pick === '' ? null : Number(p.dataset.pick);
     closeSheet();
+    if (li == null) { const bx = G.boxes.find(y => y.code === sh.code && y.b === G.b);   // v163 엑셀에 없는 박스: 스펙·규격·업체·오더번호를 정해야 재고에 들어감
+      if (sh.move && bx) return exEd(sh.code, null, null, bx);
+      if (!sh.move) return exEd(sh.code, sh.R, Number(sh.qty) > 0 ? Number(sh.qty) : null, null); }
     if (sh.move) { boxEdit(sh.code, 'move', { li: li }); return; }
     const t = batch(G.b), l = li != null ? t.lines.find(y => y.li === li) : null;
     const qv = Number(sh.qty) > 0 ? Number(sh.qty) : l ? defQty(t, l) : 0;
@@ -1051,9 +1061,12 @@ button,input{font-family:inherit}
     const prev = Object.assign({}, x), t = batch(G.b);
     if (act === 'del') G.boxes = G.boxes.filter(y => y !== x);
     if (act === 'qty') { x.qty = x.left = more.qty; }
-    if (act === 'move') { const l = more.li != null ? t.lines.find(y => y.li === more.li) : null; Object.assign(x, { li: l ? l.li : null, order: l ? l.order : '', item: l ? l.code : '', customer: l ? l.customer : '', st: l ? '매칭' : '없음', how: '옮김' }); }
+    if (act === 'move') { const l = more.li != null ? t.lines.find(y => y.li === more.li) : null; Object.assign(x, { li: l ? l.li : null, order: l ? l.order : '', item: l ? l.code : '', customer: l ? l.customer : '', st: l ? '매칭' : '없음', how: '옮김', tgt: null }); }
+    if (act === 'need') x.need = more.on ? C.user : '';
+    if (act === 'edit') { const l = more.li !== '' && more.li != null ? t.lines.find(y => y.li === Number(more.li)) : null, tg = more.tgt || null;
+      Object.assign(x, { li: l ? l.li : null, st: l ? '매칭' : '없음', tgt: tg, item: tg ? tg.code : l ? l.code : '', customer: tg ? tg.customer : l ? l.customer : '', how: more.keep ? '규격기록' : '수정' }, more.keep ? { spec: more.keep } : {}, l ? { order: l.order } : { order: more.unk ? '' : more.gn, ex: { unk: more.unk ? 1 : 0, link: more.link || '' } }); }
     render(true);
-    G.q = G.q.then(() => api('bcEdit', Object.assign({ act: act, b: G.b, code: code }, more || {})).catch(e => { if (act === 'del') G.boxes.push(prev); else Object.assign(x, prev); fail(e); render(true); }));
+    G.q = G.q.then(() => api('bcEdit', Object.assign({ act: act, b: G.b, code: code }, more || {})).then(r => { if (r && r.box) { Object.assign(x, r.box); render(true); } }).catch(e => { if (act === 'del') G.boxes.push(prev); else Object.assign(x, prev); fail(e); render(true); }));
   }
 
   /* ---------- 출고 ---------- */
@@ -1160,11 +1173,131 @@ button,input{font-family:inherit}
       const b = e.target.closest('[data-chg],[data-nf]'); if (!b) return; const a = b.dataset.chg || b.dataset.nf;
       if (a === 'item') { const i = same[Number(b.dataset.k)]; return done({ how: '규격변경', tgt: { code: i.code, customer: i.customer, name: i.name, spec: i.spec } }); }
       if (a === 'keep') return done({ how: '규격기록' });
-      if (a === 'none') { closeSheet(); attachBox(code, null, qty, Object.assign(meta, { how: '없음' })); beep(true); return; }
+      if (a === 'none') { closeSheet(); exEd(code, R, qty, null); return; }   // v163
       if (a === 'new') { form = true; $('shb').innerHTML = html(); return; }
       if (a === 'back') { form = false; $('shb').innerHTML = html(); return; }
       if (a === 'go') { const tg = newRead(l.name || l.code); if (tg) done({ how: '규격변경', tgt: tg }); }
     } });
+  }
+  /* ---------- v163 [✏️ 수정] 창 · 엑셀에 없는 박스 · 박스 조회 품목 바꾸기 (스펙·규격·업체 · 오더번호) ---------- */
+  const nameN2 = s => String(s || '').toUpperCase().replace(/\s+/g, '');
+  const custList = () => Array.from(new Set((G.items || []).map(i => i.customer).concat((G.orders || []).map(o => o.customer), [G.defCust || '']))).filter(Boolean).sort((a, b) => a.localeCompare(b));
+  function ordHint(gn) {   // 「주문에는 있어요」: 오더번호가 같은 (헷갈리는 글자 O0·S5·I1·B8·Z2 는 같게) 입고 안 끝난 주문
+    const g = conf(gn); if (!g || g.length < 6) return null;
+    return (G.orders || []).find(o => o.orderNo && conf(o.orderNo) === g) || null;
+  }
+  const ordWait = (name, spec) => (G.orders || []).filter(o => !o.orderNo && specN(o.spec) === specN(spec) && nameN2(o.name) === nameN2(name)).slice(0, 4);   // 오더번호 입력 전 주문 (보여만 줌 · 눌러야 연결)
+  function itemEd(o) {
+    const st = { name: o.name || '', spec: o.spec || '', cust: o.cust || '', newCu: false, form: false, ncode: '', gn: o.gn || '', unk: !!o.unk, qty: o.qty == null ? '' : String(o.qty), link: o.link || '', auto: 0 };
+    const known = c => custList().indexOf(c) >= 0;
+    const applyOrd = od => { Object.assign(st, { name: od.name || st.name, spec: od.spec || st.spec, cust: od.customer || st.cust, link: od.id, pick: od.code }); };
+    if (o.mode === 'extra' && !st.link && !st.unk) { const h = ordHint(st.gn); if (h) { applyOrd(h); st.gn = h.orderNo; st.auto = 1; } }
+    const cands = () => {   // 스펙·규격·업체가 같은 품목 (+ 연결한 주문의 품목)
+      const S2 = (G.items || []).filter(i => nameN2(i.name) === nameN2(st.name) && specN(i.spec) === specN(st.spec)), mine = S2.filter(i => i.customer === st.cust);
+      const lk = st.link ? (G.orders || []).find(x => x.id === st.link) : null;
+      if (lk && lk.customer === st.cust && !mine.some(i => i.code === lk.code)) mine.unshift({ code: lk.code, customer: lk.customer, name: st.name, spec: st.spec, ord: 1 });
+      return { mine: mine, oth: S2.filter(i => i.customer !== st.cust) };
+    };
+    const html = () => {
+      const C2 = cands(), mine = C2.mine, oth = C2.oth;
+      const hint = o.mode === 'extra' && !st.unk ? ordHint(st.gn) : null, lk = st.link ? (G.orders || []).find(x => x.id === st.link) : null;
+      const waits = o.mode === 'extra' && !hint && !lk && st.name && st.spec ? ordWait(st.name, st.spec) : [];
+      const sims = st.cust && !known(st.cust) ? custList().filter(c => c.indexOf(st.cust.slice(0, 2)) >= 0 && c !== st.cust).slice(0, 4) : [];
+      const card = (i, k) => '<button type="button" class="cand' + (st.pick === i.code ? ' best' : '') + '" data-ie="item" data-k="' + k + '"><div style="flex:1;min-width:0"><b>' + esc(i.code) + '</b> ' + esc(i.name) + ' · ' + esc(i.spec) + '<div class="sm"><span class="cu">' + esc(i.customer) + '</span>' + (i.ord ? ' · 📋 주문 품목' : '') + (i.stock ? ' · 재고 ' + fmt(i.stock) : '') + '</div></div><span class="btn pri sm">' + (o.go || '이 품목으로') + '</span></button>';
+      return '<div style="font-weight:800;font-size:16px;word-break:break-all">' + o.title + '</div><div class="sm" style="margin:2px 0 4px">' + o.sub + '</div>' +
+        (o.mode === 'extra' ? '<div class="fld"><label>오더번호 (제조 NO) <b style="color:#dc2626">필수</b> — 라벨의 제조 NO와 같은지 확인하세요</label><div style="display:flex;gap:6px"><input id="ie-gn" autocapitalize="characters" autocomplete="off" value="' + esc(st.unk ? '' : st.gn) + '"' + (st.unk ? ' disabled placeholder="모름"' : ' placeholder="예: GN2111150313"') + ' style="font:16px ui-monospace,Menlo,monospace;font-weight:800"><button type="button" class="b2' + (st.unk ? ' on' : '') + '" data-ie="unk">' + (st.unk ? '✓ 모름' : '모름') + '</button></div></div>' +
+          (lk ? '<div class="ordh">📋 <b>' + (hint ? '주문에는 있어요' : '이 주문에 연결') + '</b> · ' + esc(lk.customer) + ' · ' + esc(lk.code) + ' ' + esc(lk.name) + ' · ' + esc(lk.spec) + '<br>주문 <b>' + fmt(lk.qty) + '</b> · 입고 ' + fmt(lk.recv) + (o.qty != null ? ' → 이 박스로 <b>' + esc(st.qty || '?') + '</b>' : '') + (hint ? '' : ' · <b>오더번호 ' + esc(st.gn) + '</b>를 이 주문에 넣어요') + ' <button type="button" class="b2" data-ie="unlink" style="margin-left:4px">연결 안 함</button></div>'
+          : hint ? '<div class="ordh">📋 <b>주문에는 있어요</b> · ' + esc(hint.customer) + ' · ' + esc(hint.code) + ' ' + esc(hint.name) + ' · ' + esc(hint.spec) + ' · 주문 ' + fmt(hint.qty) + ' · 입고 ' + fmt(hint.recv) + ' <button type="button" class="btn pri sm" data-ie="useord">이 주문으로</button></div>'
+          : waits.length ? '<div class="ordh" style="background:#f8fafc;border-color:#e2e8f0;color:#334155"><b>오더번호 입력 전 주문</b>이 있어요 — 맞으면 눌러서 연결 (오더번호 ' + esc(st.unk ? '모름' : st.gn) + ')' + waits.map(w => '<button type="button" class="cand" data-ie="wait" data-id="' + esc(w.id) + '" style="margin-top:6px"><div style="flex:1"><b>' + esc(w.code) + '</b> ' + esc(w.name) + ' · ' + esc(w.spec) + '<div class="sm"><span class="cu">' + esc(w.customer) + '</span> · 주문 ' + fmt(w.qty) + (w.date ? ' · ' + esc(w.date) : '') + '</div></div><span class="btn sm">이 주문</span></button>').join('') + '</div>' : '') : '') +
+        '<div class="fld"><label>스펙 (품명) <b style="color:#dc2626">필수</b>' + (o.exName != null ? ' <span style="font-weight:400">· 엑셀: ' + esc(o.exName) + '</span>' : '') + '</label><input id="ie-name" autocomplete="off" value="' + esc(st.name) + '" placeholder="예: WA 320 J+ 9 V K23"></div>' +
+        '<div style="display:flex;gap:8px"><div class="fld" style="flex:1"><label>규격' + (o.exSpec != null ? ' · 엑셀 ' + esc(o.exSpec) : '') + (o.rdSpec ? ' · 라벨 ' + esc(o.rdSpec) : '') + '</label><input id="ie-spec" autocomplete="off" value="' + esc(st.spec) + '"></div>' +
+        '<div class="fld" style="flex:1"><label>업체</label><input id="ie-cu" list="ie-cl" autocomplete="off" value="' + esc(st.cust) + '" placeholder="업체 고르기 · 새로 입력"><datalist id="ie-cl">' + custList().map(c => '<option value="' + esc(c) + '">').join('') + '</datalist></div>' +
+        (o.mode === 'extra' && o.qty != null ? '<div class="fld" style="flex:.55"><label>수량</label><input id="ie-qty" type="number" inputmode="decimal" min="0" value="' + esc(st.qty) + '"></div>' : '') + '</div>' +
+        (st.cust && !known(st.cust) ? '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">' + (st.newCu ? '<span class="ev ok" style="margin:0">✓ 새 업체 <b>' + esc(st.cust) + '</b></span>' : '<button type="button" class="b2" data-ie="newcu">＋ \'' + esc(st.cust) + '\' 새 업체로</button>') + sims.map(c => '<button type="button" class="b2" data-ie="cu" data-v="' + esc(c) + '">' + esc(c) + '?</button>').join('') + '</div>' : '') +
+        (st.name && st.spec ? '<div class="sm" style="margin-top:10px;font-weight:800;color:#111">스펙·규격·업체가 같은 품목 ' + mine.length + '개</div>' + mine.map((i, k) => card(i, k)).join('') +
+          (oth.length ? '<div class="sm" style="margin-top:6px">같은 스펙·규격 다른 업체: ' + oth.map(i => esc(i.code) + ' · ' + esc(i.customer)).join(', ') + '</div>' : '') : '<div class="sm" style="margin-top:10px">스펙과 규격을 적으면 같은 품목을 찾아요.</div>') +
+        (st.form ? '<div class="fld"><label>새 품목 품목코드 (모르면 비워 두세요 → 임시코드, 나중에 바꿀 수 있음)</label><input id="ie-code" autocapitalize="characters" autocomplete="off" value="' + esc(st.ncode) + '" placeholder="예: P0130"></div><button class="btn tl2" style="width:100%;margin-top:8px" type="button" data-ie="mk">＋ 새 품목 만들어서 ' + (o.mode === 'stock' ? '옮기기' : '넣기') + '</button>'
+          : '<button class="btn" style="width:100%;margin-top:8px" type="button" data-ie="new">＋ 새 품목 만들기' + (st.name && st.spec ? ' (' + esc(st.name) + ' · ' + esc(st.spec) + ' · ' + esc(st.cust || '업체?') + ')' : '') + '</button>') +
+        '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">' +
+        (o.onKeep ? '<button class="btn" style="flex:1 1 100%" type="button" data-ie="keep">원래 품목으로 입고 (규격 ' + esc(st.spec) + ' 변경만 기록)</button>' : '') +
+        (o.onMove ? '<button class="btn" style="flex:1" type="button" data-ie="move">↪ ' + (o.mode === 'extra' ? '줄에 붙이기' : '다른 줄로 옮기기') + '</button>' : '') +
+        (o.onExtra ? '<button class="btn" style="flex:1;color:#b91c1c;border-color:#fca5a5" type="button" data-ie="toex">엑셀에 없는 박스로</button>' : '') +
+        '<button class="btn" style="flex:1" type="button" id="shx">' + (o.mode === 'extra' && o.qty != null ? '다시 찍기' : '닫기') + '</button></div>' +
+        (o.note ? '<div class="sm" style="margin-top:8px">' + o.note + '</div>' : '');
+    };
+    const chk = () => {
+      if (!st.name.trim()) { toast('스펙(품명)을 입력하세요.', true); return false; }
+      if (!st.spec.trim()) { toast('규격을 입력하세요.', true); return false; }
+      if (!st.cust.trim()) { toast('업체를 고르세요.', true); return false; }
+      if (!known(st.cust) && !st.newCu) { toast('목록에 없는 업체입니다. [＋ 새 업체로]를 누르거나 목록에서 고르세요.', true); return false; }
+      if (o.mode === 'extra' && !st.unk && !norm(st.gn)) { toast('오더번호(제조 NO)를 입력하거나 [모름]을 누르세요.', true); return false; }
+      if (o.mode === 'extra' && o.qty != null && !(Number(st.qty) > 0)) { toast('박스 수량을 입력하세요.', true); return false; }
+      return true;
+    };
+    const save = tgt => { if (!chk()) return; o.onSave(tgt, { gn: st.unk ? '' : norm(st.gn), unk: st.unk, link: st.link, qty: Number(st.qty) || 0 }); };
+    const redraw = () => { const a = document.activeElement, id = a && a.id, pos = a && a.selectionStart; $('shb').innerHTML = html(); if (id && $(id)) { const i = $(id); i.focus(); try { if (pos != null) i.setSelectionRange(pos, pos); } catch (x) { /* */ } } };
+    gs({ code: o.code, html: html,
+      input: e => { const id = e.target.id, v = e.target.value;
+        if (id === 'ie-name') st.name = v; else if (id === 'ie-spec') st.spec = v; else if (id === 'ie-cu') { st.cust = v.trim(); st.newCu = false; } else if (id === 'ie-qty') { st.qty = v; return; } else if (id === 'ie-code') { st.ncode = v; return; }
+        else if (id === 'ie-gn') { st.gn = v; if (st.auto) { st.link = ''; st.auto = 0; } const h = ordHint(v); if (h && !st.link) { applyOrd(h); st.auto = 1; } }
+        else return;
+        st.pick = ''; redraw(); },
+      click: e => {
+        const b = e.target.closest('[data-ie]'); if (!b) return; const a = b.dataset.ie;
+        const mine = cands().mine;
+        if (a === 'unk') { st.unk = !st.unk; if (st.unk && st.auto) { st.link = ''; st.auto = 0; } return redraw(); }
+        if (a === 'useord') { const h = ordHint(st.gn); if (h) { applyOrd(h); st.gn = h.orderNo; } return redraw(); }
+        if (a === 'unlink') { st.link = ''; st.auto = 0; return redraw(); }
+        if (a === 'wait') { const w = (G.orders || []).find(x => x.id === b.dataset.id); if (w) { if (st.unk || !norm(st.gn)) { toast('주문에 넣을 오더번호를 먼저 적으세요.', true); return; } applyOrd(w); } return redraw(); }
+        if (a === 'newcu') { st.newCu = true; return redraw(); }
+        if (a === 'cu') { st.cust = b.dataset.v; st.newCu = false; return redraw(); }
+        if (a === 'new') { st.form = true; redraw(); const c = $('ie-code'); if (c) c.focus(); return; }
+        if (a === 'item') { const i = mine[Number(b.dataset.k)]; if (i) save({ code: i.code, customer: i.customer, name: i.name, spec: i.spec }); return; }
+        if (a === 'mk') { const code = String(st.ncode || '').trim().toUpperCase();
+          if (code && !/^[\w\-.]{1,40}$/.test(code)) { toast('품목코드는 영어·숫자·-·. 로만 입력하세요.', true); return; }
+          const ex = code && (G.items || []).find(i => i.code === code && i.customer === st.cust.trim());
+          if (ex && specN(ex.spec) !== specN(st.spec)) { toast(code + ' 는 이미 다른 규격(' + ex.spec + ')으로 쓰고 있는 품목코드입니다.', true); return; }
+          return save(ex ? { code: ex.code, customer: ex.customer, name: ex.name, spec: ex.spec } : { code: code, customer: st.cust.trim(), name: st.name.trim(), spec: st.spec.trim(), isNew: 1 }); }
+        if (a === 'keep') { if (!st.spec.trim()) return toast('규격을 입력하세요.', true); return o.onKeep(st.spec.trim()); }
+        if (a === 'move') return o.onMove();
+        if (a === 'toex') return o.onExtra();
+      } });
+  }
+  // 엑셀에 없는 박스: 새로 찍은 것(box 없음) 또는 이미 찍은 박스 고치기
+  function exEd(code, R, qty, box) {
+    R = R || {};
+    const tg = box && box.tgt, rs = (R.specs && R.specs[0]) || '';
+    itemEd({ code: code, mode: 'extra', title: esc(code) + ' — 엑셀에 없는 박스', go: box ? '이 품목으로' : '이 품목으로 두기',
+      sub: box ? '박스 ' + fmt(box.qty) + '개 · 입고 확인 때 이 품목 재고로 들어가요 (단가는 나중에)' : '이번 입고 대기에 없는 박스를 <b>재고에 넣어요</b> · 단가는 비워 두고 나중에 넣어요',
+      name: tg ? tg.name : '', spec: tg ? tg.spec : rs || (box && box.spec) || '', cust: tg ? tg.customer : (G.defCust || ''), rdSpec: rs,
+      gn: box ? (box.ex && box.ex.unk ? '' : box.order || box.gn || '') : ((R.hit && R.hit[0]) || (R.toks && R.toks[0]) || ''), unk: !!(box && box.ex && box.ex.unk), link: box && box.ex ? box.ex.link : '',
+      qty: box ? null : (qty || (R.qty > 0 && R.qty < 10000 ? R.qty : '')),
+      note: '같은 스펙·규격·업체 품목이 없으면 [＋ 새 품목 만들기]로 넣어요. 업체 기본값: ' + esc(G.defCust || '') + ' (주문에 있는 오더면 주문 업체)',
+      onSave: (tgt, x) => { closeSheet();
+        if (box) boxEdit(code, 'edit', { li: '', tgt: tgt, gn: x.gn, unk: x.unk ? 1 : '', link: x.link || '' });
+        else { attachBox(code, null, x.qty, { gn: x.gn, unk: x.unk ? 1 : '', link: x.link || '', tgt: tgt, spec: rs || tgt.spec, rq: R.qty || '', how: '없음' }); beep(true); } },
+      onMove: box ? () => ask(code, null, true) : null });
+  }
+  // 엑셀 줄에 붙은 박스 고치기
+  function lnEd(x) {
+    const t = batch(G.b), l = t && t.lines.find(y => y.li === x.li); if (!l) return;
+    const tg = x.tgt;
+    itemEd({ code: x.code, mode: 'line', title: esc(x.code) + ' — ✏️ 박스 수정', sub: '오더 <b>' + esc(l.order) + '</b> · 박스 ' + fmt(x.qty) + '개 · 엑셀 <span class="cu">' + esc(l.customer) + '</span>',
+      name: tg ? tg.name : l.name, spec: tg ? tg.spec : (x.how === '규격기록' && x.spec ? x.spec : l.spec), cust: tg ? tg.customer : l.customer, exName: l.name, exSpec: l.spec, rdSpec: x.spec && specN(x.spec) !== specN(l.spec) ? x.spec : '',
+      onSave: tgt => { closeSheet(); boxEdit(x.code, 'edit', { li: l.li, tgt: tgt }); },
+      onKeep: spec => { closeSheet(); boxEdit(x.code, 'edit', specN(spec) === specN(l.spec) ? { li: l.li } : { li: l.li, keep: spec }); },
+      onMove: () => ask(x.code, null, true), onExtra: () => exEd(x.code, null, null, x) });
+  }
+  // 박스 조회: 입고된 박스(출고 전)를 다른 품목으로 옮기기
+  function stEd(x) {
+    const lot = lotOf(x.order + '|' + x.item + '|' + x.customer);
+    itemEd({ code: x.code, mode: 'stock', go: '이 품목으로 옮기기', title: esc(x.code) + ' — ✏️ 품목 바꾸기', sub: '오더 ' + esc(x.order) + ' · 박스 <b>' + fmt(x.qty) + '개</b>만큼 원래 품목 재고에서 빠지고 고른 품목 재고로 들어가요 (단가·오더번호 그대로)',
+      name: (lot && lot.name) || '', spec: (lot && lot.spec) || x.spec || '', cust: x.customer,
+      onSave: tgt => {
+        if (tgt.code === x.item && tgt.customer === x.customer) { toast('지금과 같은 품목입니다. 품목코드나 업체가 달라야 옮길 수 있어요.', true); return; }
+        closeSheet(); camToast('옮기는 중…', 'info', 0);
+        api('bcMove', { key: x.order + '|' + x.item + '|' + x.customer, boxes: [x.code], tgt: tgt }).then(r => { camToast(''); toast(r.message || '옮겼습니다.'); load(true); lookup(x.code); }).catch(e => { camToast(''); fail(e); });
+      } });
   }
   function splitTxt(t, l) {
     const bx = t.boxes.filter(x => x.li === l.li); if (!bx.some(x => x.spec && specN(x.spec) !== specN(l.spec))) return '';
@@ -1364,9 +1497,11 @@ button,input{font-family:inherit}
         '<div style="display:flex;align-items:center;margin-top:8px"><b>' + fmt(g) + ' / ' + fmt(tot) + '개 · 박스 ' + t.boxes.filter(x => x.li != null).length + '</b><span class="sm" style="margin-left:auto">다른 사람이 찍은 것도 15초마다 반영</span></div>' +
         t.lines.map(l => { const q = got(t, l), c = q >= l.qty ? '#16a34a' : q > 0 ? '#f59e0b' : '#94a3b8'; return '<div class="ln"><span class="no">' + no4(l.order) + '</span><span class="nm"><b>' + esc(l.name || l.code) + '</b><br><span style="font-weight:600">' + esc(l.spec) + '</span> · <span class="cu">' + esc(l.customer) + '</span>' + splitTxt(t, l) + '</span><span class="pb"><i style="width:' + Math.min(100, l.qty ? q / l.qty * 100 : 0) + '%;background:' + c + '"></i></span><span class="ct" style="color:' + c + '">' + fmt(q) + '/' + fmt(l.qty) + '</span></div>'; }).join('') +
         '<div style="font-weight:700;margin:12px 0 2px">찍은 박스 ' + bx.length + '개</div>' +
-        bx.map(x => { const l = x.li != null ? t.lines.find(y => y.li === x.li) : null;
-          return '<div class="row' + (x._new ? ' new' : '') + (x._p ? ' pend' : '') + '"><div style="flex:1;min-width:0"><span class="pd">' + esc(x.code) + '</span><div class="sm">' + (l ? '→ ' + esc(l.order) + ' · <b style="color:#111">' + esc(l.name || l.code) + '</b> · ' + esc(l.spec) + ' · <span class="cu">' + esc(l.customer) + '</span>' : '<span style="color:#dc2626">？ 엑셀에 없는 박스</span>') + (x.by && x.by !== C.user ? ' · ' + esc(x.by) : '') + '</div></div>' +
-            '<input type="number" inputmode="decimal" min="0" value="' + esc(x.qty) + '" data-bq="' + esc(x.code) + '"' + (x._p ? ' disabled' : '') + '><span>개</span><button class="xb" type="button" data-bm="' + esc(x.code) + '">⋯</button></div>'; }).join('');
+        bx.map(x => { const l = x.li != null ? t.lines.find(y => y.li === x.li) : null, tg = x.tgt;
+          const ed = l ? (tg && tg.code ? '✏️ ' + (x.how === '수정' ? '수정함' : '규격 변경') + ': ' + esc(tg.name !== l.name ? tg.name + ' · ' : '') + esc(tg.spec) + ' · ' + esc(tg.customer) + ' → <b>' + esc(tg.code) + '</b>' + (tg.isNew ? ' (새 품목)' : '') : x.how === '규격기록' ? '✏️ 규격 ' + esc(x.spec) + ' (원래 품목 · 기록만)' : '') : '';
+          return '<div class="row bx' + (x._new ? ' new' : '') + (x._p ? ' pend' : '') + (x.need ? ' need' : '') + '"><div style="flex:1;min-width:0"><span class="pd">' + esc(x.code) + '</span><div class="sm">' + (l ? '→ ' + esc(l.order) + ' · <b style="color:#111">' + esc(l.name || l.code) + '</b> · ' + esc(l.spec) + ' · <span class="cu">' + esc(l.customer) + '</span>'
+            : '<span style="color:#dc2626">？ 엑셀에 없는 박스</span>' + (tg && tg.code ? ' · ' + esc(x.ex && x.ex.unk ? '오더번호 모름' : x.order || '') + ' · <b style="color:#111">' + esc(tg.name) + '</b> · ' + esc(tg.spec) + ' · <span class="cu">' + esc(tg.customer) + '</span>' : ' · <b>스펙을 정하세요 [✏️ 수정]</b>')) + (x.by && x.by !== C.user ? ' · ' + esc(x.by) : '') + '</div>' + (ed ? '<div class="ed">' + ed + '</div>' : '') + '</div>' +
+            '<div class="ctl"><input type="number" inputmode="decimal" min="0" value="' + esc(x.qty) + '" data-bq="' + esc(x.code) + '"' + (x._p ? ' disabled' : '') + '><span>개</span><span style="flex:1"></span><button class="b2" type="button" data-be="' + esc(x.code) + '">✏️ 수정</button><button class="b2 ' + (x.need ? 'on' : 'rd') + '" type="button" data-bn="' + esc(x.code) + '">⚠ 확인 필요' + (x.need ? ' ✓' : '') + '</button></div></div>'; }).join('');
       if (soft && $('sbody')) { $('sbody').innerHTML = body; return; }
       A.innerHTML = top('📦 입고 찍기', esc(ts(t.at)) + ' ' + esc(t.by) + ' 묶음', true) + camHtml() +
         '<div class="body" style="flex:none;padding-bottom:0"><div class="kb"><input id="kb" autocomplete="off" autocapitalize="characters" placeholder="바코드가 안 읽히면 PD 번호 입력 후 Enter"><button class="btn sm" type="button" id="kbgo">입력</button></div></div>' +
@@ -1412,7 +1547,8 @@ button,input{font-family:inherit}
           return '<div class="card"><div style="font:16px ui-monospace,Menlo,monospace;font-weight:800">' + esc(x.code) + '</div><div style="margin-top:6px;font-size:16px"><b>' + esc((lot && lot.name) || (l && l.name) || x.item || '엑셀에 없는 박스') + '</b></div>' +
             '<div style="font-weight:700">' + esc((lot && lot.spec) || (l && l.spec) || x.spec || '') + ' · <span class="cu" style="font-size:14px">' + esc(x.customer || '') + '</span></div>' +
             '<div class="sm" style="margin-top:4px">오더번호 <b>' + esc(x.order || '-') + '</b> · 박스 수량 <b>' + fmt(x.qty) + '</b>' + (x.st === '재고' || x.st === '출고' ? ' · 남은 <b>' + fmt(x.left) + '</b>' : '') + (x.outAt ? ' · 마지막 출고 ' + esc(ts(x.outAt)) : '') + '</div>' +
-            '<div style="margin-top:6px"><span class="pill ' + (x.st === '재고' ? 'ok' : x.st === '매칭' ? 'part' : 'none') + '">' + esc({ '매칭': '입고 대기 중 (찍음)', '없음': '엑셀에 없는 박스', '재고': '입고됨 · 재고', '미입고': '입고 안 함', '출고': '출고 끝' }[x.st] || x.st) + '</span>' + (x.inDate ? ' <span class="sm">입고일 ' + esc(x.inDate) + '</span>' : '') + '</div></div>'; })();
+            '<div style="margin-top:6px"><span class="pill ' + (x.st === '재고' ? 'ok' : x.st === '매칭' ? 'part' : 'none') + '">' + esc({ '매칭': '입고 대기 중 (찍음)', '없음': '엑셀에 없는 박스', '재고': '입고됨 · 재고', '미입고': '입고 안 함', '출고': '출고 끝' }[x.st] || x.st) + '</span>' + (x.inDate ? ' <span class="sm">입고일 ' + esc(x.inDate) + '</span>' : '') + '</div>' +
+            (x.st === '재고' && x.how !== '바코드없음' && !x.outAt && Number(x.left) >= Number(x.qty) - 1e-9 ? '<div style="text-align:right;margin-top:8px"><button class="b2" type="button" data-fmove="1">✏️ 수정 (품목 바꾸기)</button></div>' : x.st === '재고' || x.st === '출고' ? '<div class="sm" style="margin-top:6px">출고된 박스는 품목을 바꿀 수 없어요.</div>' : '') + '</div>'; })();
       if (soft && $('fres')) { $('fres').innerHTML = res + G.ev.filter(e => Date.now() - e.at < 120000).map(e => '<div class="ev ' + e.k + '">' + e.m + '</div>').join(''); return; }
       A.innerHTML = top('🔍 박스 조회', '', true) + camHtml() + '<div class="body"><div class="kb"><input id="kb" autocomplete="off" autocapitalize="characters" placeholder="PD 번호 입력 후 Enter"><button class="btn sm" type="button" id="kbgo">입력</button></div><div id="fres">' + res + '</div></div>';
       camStart();
@@ -1448,6 +1584,9 @@ button,input{font-family:inherit}
     if (T.closest('#tochrome')) return toChrome();
     if (T.closest('#torch')) { const tr = CAM.st && CAM.st.getVideoTracks()[0]; if (!tr) return; CAM.torch = !CAM.torch; tr.applyConstraints({ advanced: [{ torch: CAM.torch }] }).catch(() => toast('이 기기는 조명을 켤 수 없습니다.', true)); return; }
     const bm = T.closest('[data-bm]'); if (bm) { const x = G.boxes.find(y => y.code === bm.dataset.bm); if (x && !x._p) ask(x.code, null, true); return; }
+    const be = T.closest('[data-be]'); if (be) { const x = G.boxes.find(y => y.code === be.dataset.be && y.b === G.b); if (x && !x._p) { if (x.li != null) lnEd(x); else exEd(x.code, null, null, x); } return; }   // v163 [✏️ 수정]
+    const bn = T.closest('[data-bn]'); if (bn) { const x = G.boxes.find(y => y.code === bn.dataset.bn && y.b === G.b); if (x && !x._p) boxEdit(x.code, 'need', { on: x.need ? '' : 1 }); return; }   // v163 ⚠ 확인 필요
+    const fm = T.closest('[data-fmove]'); if (fm) { const x = G.find && G.find.box; if (x) stEd(x); return; }   // v163 박스 조회 → 품목 바꾸기
     const ox = T.closest('[data-ox]'); if (ox) { G.out = G.out.filter(y => y.code !== ox.dataset.ox); render(true); return; }
     const la = T.closest('[data-lotask]'); if (la) return lotAsk(la.dataset.lotask);
     if (T.closest('#done')) { toast('이 창을 닫고 재고관리 앱 [입고내역]에서 [입고 확인]을 누르세요.'); return; }

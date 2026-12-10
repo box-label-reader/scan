@@ -20,6 +20,7 @@ button,input{font-family:inherit}
 .top .u + .x{margin-left:6px}
 .cam{position:relative;height:50vh;max-height:440px;min-height:240px;background:#111;flex:none;overflow:hidden}
 .cam video{width:100%;height:100%;object-fit:cover;display:block}
+.last .lq{margin:4px 0;font-size:14px;font-weight:700}.last .lq input{width:70px;font-size:17px;font-weight:800;padding:4px 6px;border:2px solid #0f766e;border-radius:8px;text-align:right}
 .dg{flex:none;margin:4px 10px 0;font:10.5px/1.4 ui-monospace,Menlo,monospace;color:#334155;background:#f1f5f9;border-radius:6px;padding:4px 8px;max-height:30vh;overflow:auto}.dg:empty{display:none}.dg .dgt{white-space:pre-wrap;word-break:break-all}.dg .btn{margin-top:4px}
 .cbar{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:6px 10px 0;padding:8px 10px;border-radius:10px;background:#fef3c7;border:1px solid #f59e0b;font-size:13px;font-weight:700;color:#92400e}.cbar[hidden]{display:none}
 .cam .g{position:absolute;left:7%;top:10%;width:86%;height:80%;border:3px solid rgba(255,255,255,.95);border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.45);pointer-events:none}
@@ -54,6 +55,7 @@ button,input{font-family:inherit}
 .last{border:2px solid #16a34a;background:#f0fdf4;border-radius:12px;padding:9px 12px;margin-bottom:8px}
 .last.x{border-color:#dc2626;background:#fef2f2}
 .last .n{font-size:17px;font-weight:800}.last .s{font-size:15px;font-weight:700}.last .c{font-size:15px;font-weight:800;color:#1d4ed8}
+#sbody .last .n,#sbody .last .s,#sbody .last .c{display:inline;font-size:15px}#sbody .last .n::after,#sbody .last .s::after{content:' · ';font-weight:400;color:#64748b}#sbody .last{padding:7px 10px}   /* v164 방금 찍은 박스 카드를 줄여 목록이 더 보이게 */
 .ln{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #f1f5f9;font-size:13px}
 .ln .no{font:12px ui-monospace,Menlo,Consolas,monospace;color:#475569;white-space:nowrap}.ln .no b{font-size:14px;color:#111}
 .ln .nm{flex:1;min-width:0;line-height:1.3}
@@ -200,7 +202,7 @@ button,input{font-family:inherit}
   function camToast(m, k, ms) { const t = $('camt'); if (!t) { if (m) toast(String(m).replace(/<[^>]+>/g, ''), k === 'bad'); return; } clearTimeout(CAM.ctT); t.hidden = !m; t.className = 't' + (k ? ' ' + k : ''); t.innerHTML = m || ''; if (m && ms !== 0) CAM.ctT = setTimeout(() => { t.hidden = true; }, ms || 3500); }
   function camStart() {
     const box = $('cam'); if (!box) return;
-    if (CAM.st && CAM.vid) { attach(); clearTimeout(CAM.liveT); CAM.liveT = setTimeout(live, 300); return; }
+    if (CAM.st && CAM.vid) { attach(); dg(); clearTimeout(CAM.liveT); CAM.liveT = setTimeout(live, 300); return; }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camMsg('이 브라우저에서는 카메라를 쓸 수 없습니다. 크롬으로 열거나, 오른쪽 위 [🖼 사진]이나 아래 칸을 쓰세요.'); return; }
     navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }).then(st => {
       if (['scan', 'out', 'find', 'clean', 'test'].indexOf(G.view) < 0) { st.getTracks().forEach(t => t.stop()); return; }
@@ -229,7 +231,7 @@ button,input{font-family:inherit}
   function tmBc(ms, who) { if (who === 'native') return; TM.bc = TM.n ? TM.bc * 0.8 + ms * 0.2 : ms; TM.n++; if (TM.n % 5 === 0) dg(); }
   function tmOcr(ms) { TM.ocr = ms; dg(); }
   const sec = ms => (ms / 1000).toFixed(ms < 1000 ? 2 : 1) + '초';
-  const SCAN_VER = 'scan v163';
+  const SCAN_VER = 'scan v164';
   function dgText() {
     const v = CAM.vid, tr = CAM.st && CAM.st.getVideoTracks()[0], st = tr && tr.getSettings ? tr.getSettings() : {}, cap = CAM.cap || {}, ua = navigator.userAgent;
     const br = (/SamsungBrowser\/[\d.]+/.exec(ua) || /Chrome\/[\d.]+/.exec(ua) || /Firefox\/[\d.]+/.exec(ua) || [''])[0], dev = (/Android [\d.]+; ([^)]+)\)/.exec(ua) || [])[1] || (/Android [\d.]+/.exec(ua) || [''])[0];
@@ -251,6 +253,7 @@ button,input{font-family:inherit}
   }
   function dg() {
     const el = $('camdg'); if (!el) return;
+    el.hidden = G.view !== 'test';   // v164 진단칸은 🧪 인식 시험에만 보임 (나머지 화면은 숨겨서 목록이 보이게 · [진단 복사]용 내용은 유지)
     el.innerHTML = '<div class="dgt">' + esc(dgText()) + '</div><button type="button" class="btn sm" id="dgcopy">진단 복사</button>';
     const cb = $('chromebar'); if (cb) cb.hidden = !needChrome();
   }
@@ -977,10 +980,48 @@ button,input{font-family:inherit}
       if (R.hit.length === 1) { const l = t.lines.find(y => y.order === R.hit[0] && y.st === '대기');
         if (l && !R.specs.length && sameDigits(R.sdig, l.spec)) R.specs = [l.spec];   // v160: 기호를 놓쳤어도 숫자가 엑셀 규격과 같으면 같은 규격
         if (l && R.specs[0] && specN(R.specs[0]) !== specN(l.spec)) return chg(code, l, R, R.qty > 0 && R.qty < 10000 ? R.qty : defQty(t, l), R.hit[0]);
-        if (l) { attachBox(code, l.li, R.qty > 0 && R.qty < 10000 ? R.qty : defQty(t, l), { gn: R.hit[0], spec: R.specs[0] || '', rq: R.qty || '', how: '자동' });
-          camToast('✓ ' + esc(l.order) + ' · ' + esc(l.name || l.code) + ' · ' + esc(l.spec) + ' · ' + esc(l.customer), '', 3500); beep(true); return; } }
+        if (l) { const meta = { gn: R.hit[0], spec: R.specs[0] || '', rq: R.qty || '', how: '자동' };
+          const q = R.qty > 0 && R.qty < 10000 ? r6(R.qty) : 0, pv = prevQty(l), left = r6(l.qty - got(t, l));
+          // v164 이상한 수량은 자동으로 넣지 않음: 엑셀 수량을 넘거나 · 같은 품목 앞 박스와 다르거나 · 수량을 못 읽고 앞 박스도 없으면 → 수량 확인 창
+          if (left <= 1e-9) return overAsk(code, l, q || pv || 0, meta);
+          if (q ? (q > left + 1e-9 || (pv && pv !== q)) : !pv || pv > left + 1e-9) return qtyAsk(code, l, { q: q, pv: pv, left: left }, meta);
+          attachBox(code, l.li, q || pv, meta);
+          camToast('✓ ' + esc(l.order) + ' · ' + esc(l.name || l.code) + ' · ' + esc(l.spec) + ' · ' + esc(l.customer) + ' · <b>' + fmt(q || pv) + '개</b>', '', 3500); beep(true); return; } }
     }
     ask(code, R);
+  }
+  function prevQty(l) {   // v164 같은 품목의 앞 박스 수량 (이 줄 먼저 · 없으면 같은 품목)
+    const a = G.boxes.filter(x => x.qty > 0 && !x._p && x.b === G.b && x.li === l.li).sort((a, b) => (b.at || 0) - (a.at || 0))[0] || G.boxes.filter(x => x.item === l.code && x.li != null && x.qty > 0 && !x._p).sort((a, b) => (b.at || 0) - (a.at || 0))[0];
+    return a ? r6(Number(a.qty)) : 0;
+  }
+  const lnHead = (t, l) => '<div class="sm" style="margin:2px 0 8px">제조 NO <b>' + esc(l.order) + '</b> · <b style="color:#111">' + esc(l.name || l.code) + '</b> · ' + esc(l.spec) + ' · <span class="cu">' + esc(l.customer) + '</span><br>엑셀 <b>' + fmt(l.qty) + '</b> · 찍음 <b>' + fmt(got(t, l)) + '</b> · 남은 <b>' + fmt(Math.max(0, r6(l.qty - got(t, l)))) + '</b></div>';
+  function qtyAsk(code, l, o, meta) {   // v164 수량 확인 창
+    const t = batch(G.b); if (!t) return;
+    const ops = []; const add = (v, lb) => { v = r6(Number(v) || 0); if (v > 0 && !ops.some(x => x.v === v)) ops.push({ v: v, lb: lb }); };
+    add(o.q, '라벨에서 읽은 수량'); add(o.pv, '앞 박스와 같게'); add(o.left, '남은 수량 전부');
+    const why = !o.q ? '라벨에서 수량을 못 읽었어요.' : o.q > o.left + 1e-9 ? '라벨에서 <b>' + fmt(o.q) + '개</b>로 읽었는데, 넣으면 <b>엑셀 수량을 넘어요</b>.' : '라벨에서 <b>' + fmt(o.q) + '개</b>로 읽었는데, 같은 품목 앞 박스는 <b>' + fmt(o.pv) + '개</b>예요.';
+    beep(false);
+    gs({ code: code, html: () => '<div style="font-weight:800;font-size:16px;word-break:break-all">' + esc(code) + ' — 박스 수량을 확인하세요</div>' + lnHead(t, l) + '<div class="ev warn">' + why + '</div>' +
+        ops.map(x => '<button type="button" class="cand' + (x.v > o.left + 1e-9 ? '' : ' best') + '" data-qa="' + x.v + '"><div style="flex:1"><b style="font-size:18px">' + fmt(x.v) + '개</b> <span class="sm">' + x.lb + (x.v > o.left + 1e-9 ? ' · <b style="color:#b91c1c">엑셀 수량 넘음</b>' : '') + '</span></div><span>›</span></button>').join('') +
+        '<div class="kb" style="margin-top:8px"><input id="qa-in" type="number" inputmode="decimal" min="0" placeholder="직접 입력"><button class="btn sm pri" type="button" data-qa="in">넣기</button></div>' +
+        '<div style="display:flex;gap:6px;margin-top:10px"><button class="btn" style="flex:1" type="button" id="shx">다시 찍기 (안 넣음)</button></div>',
+      click: e => { const b = e.target.closest('[data-qa]'); if (!b) return;
+        const v = b.dataset.qa === 'in' ? r6(Number($('qa-in').value) || 0) : Number(b.dataset.qa);
+        if (!(v > 0)) { toast('박스 수량을 입력하세요.', true); return; }
+        closeSheet(); attachBox(code, l.li, v, Object.assign(meta, { how: meta.how === '자동' ? '자동' : meta.how, _ok: 1 }));
+        camToast('✓ ' + esc(l.order) + ' · ' + esc(l.name || l.code) + ' · <b>' + fmt(v) + '개</b>', '', 3000); beep(true); } });
+  }
+  function overAsk(code, l, qty, meta) {   // v164 엑셀 수량을 넘게 찍힘 → 한 번 확인
+    const t = batch(G.b); if (!t) return;
+    const full = got(t, l) >= l.qty - 1e-9;
+    beep(false);
+    gs({ code: code, html: () => '<div style="font-weight:800;font-size:16px;color:#b91c1c">⚠ ' + (full ? '이 줄은 이미 다 찍혔어요' : '넣으면 엑셀 수량을 넘어요') + '</div><div class="sm" style="word-break:break-all">' + esc(code) + (qty ? ' · 이 박스 ' + fmt(qty) + '개' : '') + '</div>' + lnHead(t, l) +
+        '<div class="ev warn">' + (full ? '같은 박스를 다시 찍은 것 아닌가요? 박스에 라벨이 두 장 붙어 있거나, 다른 오더 박스를 잘못 읽었을 수도 있어요.' : '박스 수량을 잘못 읽었을 수 있어요. 라벨의 수량을 확인하세요.') + '</div>' +
+        '<div class="kb" style="margin-top:8px"><input id="ov-in" type="number" inputmode="decimal" min="0" value="' + (qty ? esc(qty) : '') + '" placeholder="박스 수량"><span class="sm" style="align-self:center">개</span></div>' +
+        '<div style="display:flex;gap:6px;margin-top:10px"><button class="btn pri" style="flex:1" type="button" id="shx">취소 (안 넣음)</button><button class="btn" style="flex:1;color:#b91c1c;border-color:#fca5a5" type="button" data-ov="go">그래도 추가</button></div>',
+      click: e => { if (!e.target.closest('[data-ov]')) return; const v = r6(Number($('ov-in').value) || 0);
+        if (!(v > 0)) { toast('박스 수량을 입력하세요.', true); return; }
+        closeSheet(); attachBox(code, l.li, v, Object.assign(meta, { _ok: 1 })); camToast('⚠ 엑셀보다 많이 찍음 · ' + esc(l.order) + ' · ' + fmt(v) + '개 추가', 'warn', 3500); beep(true); } });
   }
   function defQty(t, l) { const same = G.boxes.filter(x => x.item === l.code && x.qty > 0).sort((a, b) => (b.at || 0) - (a.at || 0))[0]; if (same) return same.qty; const left = r6(l.qty - got(t, l)); return left > 0 ? left : 1; }
   function ask(code, R, move) {
@@ -1042,19 +1083,22 @@ button,input{font-family:inherit}
     if (!(qv > 0)) { toast('엑셀에 없는 박스는 박스 수량을 입력하세요.', true); G.sheet = sh; sheet(); return; }
     const R = sh.R || {};
     if (l && R.specs && R.specs[0] && specN(R.specs[0]) !== specN(l.spec)) return chg(sh.code, l, R, qv, (R.hit && R.hit[0]) || (R.toks && R.toks[0]) || '');
-    attachBox(sh.code, li, qv, { gn: (R.hit && R.hit[0]) || (R.toks && R.toks[0]) || '', spec: (R.specs && R.specs[0]) || '', rq: R.qty || '', how: li == null ? '없음' : sh.mode === 'sim' ? '비슷' : sh.mode === 'spec' ? '규격' : '고름' });
-    beep(true);
+    if (attachBox(sh.code, li, qv, { gn: (R.hit && R.hit[0]) || (R.toks && R.toks[0]) || '', spec: (R.specs && R.specs[0]) || '', rq: R.qty || '', how: li == null ? '없음' : sh.mode === 'sim' ? '비슷' : sh.mode === 'spec' ? '규격' : '고름' })) beep(true);
   });
   function ev(k, m) { G.ev.unshift({ k: k, m: m, at: Date.now() }); G.ev = G.ev.slice(0, 6); render(true); }
   function attachBox(code, li, qty, meta) {
     const t = batch(G.b); if (!t) return;
     const l = li != null ? t.lines.find(y => y.li === li) : null;
+    meta = Object.assign({}, meta || {});
+    if (l && !meta._ok && got(t, l) + Number(qty) > l.qty + 1e-9) { $('sh').classList.contains('on') && closeSheet(); return overAsk(code, l, qty, meta); }   // v164
+    delete meta._ok;
     G.mine[code] = 1;
     const box = Object.assign({ code: code, b: t.id, li: l ? l.li : null, order: l ? l.order : '', item: l ? l.code : '', customer: l ? l.customer : '', qty: qty, left: qty, st: l ? '매칭' : '없음', at: Date.now(), by: C.user, _p: 1, _new: 1 }, meta || {});
     if (box.tgt && box.tgt.code) { box.item = box.tgt.code; box.customer = box.tgt.customer; }
     G.boxes.forEach(x => { delete x._new; }); G.boxes.push(box); render(true);
     G.q = G.q.then(() => api('bcScan', Object.assign({ b: t.id, code: code, li: l ? l.li : '', qty: qty }, meta || {})).then(r => { Object.assign(box, r.box || {}, { _p: 0 }); render(true); })
       .catch(e => { G.boxes = G.boxes.filter(x => x !== box); if (errMsg(e) !== '__auth') ev('err', '⚠ ' + esc(errMsg(e))); beep(false); render(true); }));
+    return true;
   }
   function boxEdit(code, act, more) {
     const x = G.boxes.find(y => y.code === code && y.b === G.b); if (!x) return;
@@ -1156,7 +1200,7 @@ button,input{font-family:inherit}
     const t = batch(G.b); if (!t) return;
     const sp = R.specs[0], meta = { gn: gn || '', spec: sp, rq: R.qty || '' };
     const prev = t.boxes.filter(x => x.li === l.li && !x._p && x.spec && specN(x.spec) === specN(sp) && (x.tgt || x.how === '규격기록' || x.how === '규격자동')).sort((a, b) => (b.at || 0) - (a.at || 0))[0];
-    if (prev) { attachBox(code, l.li, qty, Object.assign(meta, { how: '규격자동' }, prev.tgt && prev.tgt.code ? { tgt: { code: prev.tgt.code, customer: prev.tgt.customer, name: prev.tgt.name, spec: prev.tgt.spec } } : {}));
+    if (prev) { if (!attachBox(code, l.li, qty, Object.assign(meta, { how: '규격자동' }, prev.tgt && prev.tgt.code ? { tgt: { code: prev.tgt.code, customer: prev.tgt.customer, name: prev.tgt.name, spec: prev.tgt.spec } } : {}))) return;
       camToast('✓ ' + esc(l.order) + ' · 규격 변경 ' + esc(sp) + (prev.tgt ? ' → ' + esc(prev.tgt.code) : ' (원래 품목)') + ' · ' + fmt(qty) + '개', 'chg', 3500); beep(true); return; }
     const same = sameItems(l.name, sp, l.customer).filter(i => !(i.code === l.code && i.customer === l.customer));
     let form = false;
@@ -1168,7 +1212,7 @@ button,input{font-family:inherit}
       '<button class="btn" style="flex:1 1 100%" type="button" data-chg="keep">원래 품목 ' + esc(l.code) + '로 입고 (규격 변경만 기록)</button>' + (same.length ? '<button class="btn" style="flex:1 1 100%" type="button" data-chg="new">＋ 새 품목 만들기</button>' : '') +
       '<button class="btn" style="flex:1;color:#b91c1c;border-color:#fca5a5" type="button" data-chg="none">다른 제품 → 엑셀에 없는 박스</button><button class="btn" style="flex:1" type="button" id="shx">다시 찍기</button></div>' +
       '<div class="sm" style="margin-top:8px">한 번 고르면 <b>' + esc(l.order) + ' + ' + esc(sp) + '</b> 박스는 다음부터 자동으로 같은 쪽으로 갑니다. 원래 주문은 그만큼 입고된 것으로 처리됩니다.</div>';
-    const done = m => { closeSheet(); attachBox(code, l.li, qty, Object.assign(meta, m)); beep(true); };
+    const done = m => { closeSheet(); if (attachBox(code, l.li, qty, Object.assign(meta, m))) beep(true); };
     gs({ code: code, html: html, click: e => {
       const b = e.target.closest('[data-chg],[data-nf]'); if (!b) return; const a = b.dataset.chg || b.dataset.nf;
       if (a === 'item') { const i = same[Number(b.dataset.k)]; return done({ how: '규격변경', tgt: { code: i.code, customer: i.customer, name: i.name, spec: i.spec } }); }
@@ -1491,7 +1535,8 @@ button,input{font-family:inherit}
       const tot = r6(t.lines.reduce((s, l) => s + l.qty, 0)), g = r6(t.lines.reduce((s, l) => s + got(t, l), 0));
       const bx = t.boxes.slice().sort((a, b) => (b.at || 0) - (a.at || 0)), lx = bx[0], ll = lx && lx.li != null ? t.lines.find(y => y.li === lx.li) : null;
       const how = { '규격변경': '<b style="color:#6d28d9">규격 변경</b>', '규격자동': '<b style="color:#6d28d9">규격 변경 · 자동</b>', '규격기록': '규격 변경 기록', '자동': '<b style="color:#166534">제조 NO 자동</b>', '비슷': '비슷하게 읽음', '규격': '규격으로 고름', '고름': '직접 고름', '옮김': '옮김', '없음': '엑셀에 없는 박스' };
-      const body = (lx ? '<div class="last' + (ll ? (lx.spec && specN(lx.spec) !== specN(ll.spec) ? ' mv' : '') : ' x') + '"><div class="sm">방금 찍은 박스 · ' + esc(lx.code) + ' · <b>' + fmt(lx.qty) + '개</b> · ' + (how[lx.how] || esc(lx.how || '')) + (lx._p ? ' · 저장 중…' : '') + '</div>' +
+      const body = (lx ? '<div class="last' + (ll ? (lx.spec && specN(lx.spec) !== specN(ll.spec) ? ' mv' : '') : ' x') + '"><div class="sm">방금 찍은 박스 · ' + esc(lx.code) + ' · ' + (how[lx.how] || esc(lx.how || '')) + (lx._p ? ' · 저장 중…' : '') + '</div>' +
+          '<div class="lq">박스 수량 <input type="number" inputmode="decimal" min="0" value="' + esc(lx.qty) + '" data-bq="' + esc(lx.code) + '"' + (lx._p ? ' disabled' : '') + '> 개' + (ll ? ' <span class="sm">· 엑셀 ' + fmt(ll.qty) + ' 중 찍음 <b style="color:' + (got(t, ll) > ll.qty + 1e-9 ? '#b91c1c' : '#111') + '">' + fmt(got(t, ll)) + '</b></span>' : '') + ' <span class="sm">(틀리면 고치세요)</span></div>' +
           (ll ? '<div class="n">' + esc(ll.name || ll.code) + '</div><div class="s">' + (lx.spec && specN(lx.spec) !== specN(ll.spec) ? specDiff(ll.spec, lx.spec) + ' <span class="sm">(엑셀 ' + esc(ll.spec) + ')</span>' : esc(ll.spec)) + '</div><div class="c">' + esc(lx.tgt && lx.tgt.customer || ll.customer) + (lx.tgt && lx.tgt.code ? ' · <span style="color:#6d28d9">' + esc(lx.tgt.code) + (lx.tgt.isNew ? ' (새 품목)' : '') + '로 입고</span>' : lx.how === '규격기록' ? ' · <span style="color:#6d28d9">원래 품목 (규격 변경 기록)</span>' : '') + '</div><div class="sm">' + esc(ll.order) + '</div>' : '<div class="n" style="color:#b91c1c">？ 엑셀에 없는 박스</div>' + (lx.spec ? '<div class="s">라벨 규격 ' + esc(lx.spec) + '</div>' : '')) + '</div>' : '') +
         G.ev.filter(e => Date.now() - e.at < 120000).map(e => '<div class="ev ' + e.k + '">' + e.m + '</div>').join('') +
         '<div style="display:flex;align-items:center;margin-top:8px"><b>' + fmt(g) + ' / ' + fmt(tot) + '개 · 박스 ' + t.boxes.filter(x => x.li != null).length + '</b><span class="sm" style="margin-left:auto">다른 사람이 찍은 것도 15초마다 반영</span></div>' +
@@ -1602,7 +1647,7 @@ button,input{font-family:inherit}
     const an = e.target.closest('[data-adjnb]'); if (an) { G.adj[an.dataset.adjnb] = an.checked ? 'nb' : ''; $('app').innerHTML = endHtml(); return; }
     if (e.target.id === 'photos') { const fs = Array.from(e.target.files || []); e.target.value = ''; photos(fs); return; }
     const q = e.target.closest('[data-bq]');
-    if (q) { const v = r6(Number(q.value)), x = G.boxes.find(y => y.code === q.dataset.bq); if (!x) return; if (!(v > 0)) { q.value = x.qty; toast('박스 수량을 확인하세요. 빼려면 [⋯]을 누르세요.', true); return; } if (v !== x.qty) boxEdit(x.code, 'qty', { qty: v }); return; }
+    if (q) { const v = r6(Number(q.value)), x = G.boxes.find(y => y.code === q.dataset.bq); if (!x) return; if (!(v > 0)) { q.value = x.qty; toast('박스 수량을 확인하세요. 빼려면 [✏️ 수정]을 누르세요.', true); return; } if (v !== x.qty) boxEdit(x.code, 'qty', { qty: v }); return; }
     const oq = e.target.closest('[data-oq]');
     if (oq) { const y = G.out.find(z => z.code === oq.dataset.oq); if (!y) return; let v = r6(Number(oq.value) || 0); const l = lotOf(y.key), others = r6(G.out.filter(z => z.key === y.key && z !== y).reduce((t, z) => t + z.qty, 0));
       if (!(v > 0)) { toast('출고 수량을 확인하세요. 빼려면 [×]를 누르세요.', true); v = y.qty; }
